@@ -3711,3 +3711,75 @@ class TestPricingQueryCountWithDatabaseCache(TestCase):
         for manufacturer_part in manufacturer_parts:
             self.assertEqual(manufacturer_part.optimal_seller_part, manufacturer_part.optimal_seller())
             self.assertEqual(list(manufacturer_part.sellerpart_set.all()), list(manufacturer_part.seller_parts()))
+
+
+class TestBomLinePairsManufacturerPartWithSeller(TestCase):
+    def setUp(self):
+        self.user, self.organization = create_user_and_organization()
+        part_class = PartClass.objects.create(code='500', name='Capacitors', organization=self.organization,
+                                              sourcing_enabled=True)
+        self.digi = Seller.objects.create(name='Digi', organization=self.organization)
+        self.lcsc = Seller.objects.create(name='LCSC', organization=self.organization)
+
+        self.assembly_part = Part.objects.create(number_class=part_class, organization=self.organization)
+        PartRevision.objects.create(part=self.assembly_part, revision='1')
+        self.capacitor = Part.objects.create(number_class=part_class, organization=self.organization)
+        PartRevision.objects.create(part=self.capacitor, revision='1')
+        self.assembly_part.latest().assembly.subparts.add(create_a_fake_subpart(self.capacitor.latest(), count=1))
+
+        self.primary = ManufacturerPart.objects.create(
+            part=self.capacitor, manufacturer_part_number='TCC1206',
+            manufacturer=Manufacturer.objects.create(name='CCTC', organization=self.organization))
+        self.alternate = ManufacturerPart.objects.create(
+            part=self.capacitor, manufacturer_part_number='GRM31',
+            manufacturer=Manufacturer.objects.create(name='Murata', organization=self.organization))
+        self.capacitor.primary_manufacturer_part = self.primary
+        self.capacitor.save()
+        self.primary_offer = create_a_fake_seller_part(self.digi, self.primary, 1, 1, 0.10, 7, nre_cost=0)
+        self.alternate_offer = create_a_fake_seller_part(self.lcsc, self.alternate, 1, 1, 0.01, 7, nre_cost=0)
+
+    def capacitor_line(self, report):
+        return next(line for line in report['items'] if line['part_number'] == self.capacitor.full_part_number())
+
+    def capacitor_csv_row(self, **kwargs):
+        rows = csv.DictReader(io.StringIO(bom_csv(self.assembly_part.latest(), **kwargs)))
+        return next(row for row in rows if row['part_number'] == self.capacitor.full_part_number())
+
+    def test_line_buys_from_primary_even_when_an_alternate_is_cheaper(self):
+        for flat in (False, True):
+            with self.subTest(flat=flat):
+                line = self.capacitor_line(bom_report(self.assembly_part.latest(), quantity=10, flat=flat))
+                self.assertEqual((line['manufacturer'], line['manufacturer_part_number'], line['seller']),
+                                 ('CCTC', 'TCC1206', 'Digi'))
+
+    def test_line_falls_back_to_an_alternate_and_shows_its_manufacturer_part(self):
+        self.primary_offer.delete()
+        line = self.capacitor_line(bom_report(self.assembly_part.latest(), quantity=10))
+        self.assertEqual((line['manufacturer'], line['manufacturer_part_number'], line['seller']),
+                         ('Murata', 'GRM31', 'LCSC'))
+
+    def test_export_manufacturer_and_seller_columns_describe_the_same_part(self):
+        self.primary_offer.delete()
+        row = self.capacitor_csv_row()
+        self.assertEqual((row['manufacturer_name'], row['manufacturer_part_number'], row['seller']),
+                         ('Murata', 'GRM31', 'LCSC'))
+
+    def test_sourcing_detailed_export_lists_the_other_offers_once(self):
+        row = self.capacitor_csv_row(sourcing_detailed=True)
+        self.assertEqual((row['manufacturer_part_number'], row['seller']), ('TCC1206', 'Digi'))
+        self.assertEqual((row['manufacturer_part_number_1'], row['seller_1']), ('GRM31', 'LCSC'))
+        self.assertNotIn('seller_2', row)
+
+    def test_bom_tables_mark_a_line_priced_from_an_alternate(self):
+        self.client.force_login(self.user)
+        url = reverse('bom:part-info', kwargs={'part_id': self.assembly_part.id})
+        self.assertNotContains(self.client.get(url), '>Alternate</span>')
+        self.primary_offer.delete()
+        self.assertContains(self.client.get(url), '>Alternate</span>', count=2)
+        line = self.assembly_part.latest().flat(10).as_dict()['parts'][str(self.capacitor.latest().id)]
+        self.assertFalse(line['manufacturer_part']['is_primary'])
+
+    def test_live_pricing_quotes_the_primary_manufacturer_part(self):
+        ManufacturerPart.objects.create(part=self.capacitor, manufacturer_part_number='CL31')
+        sourcing_parts = self.assembly_part.latest().flat(10).sourcing_parts()
+        self.assertEqual(sourcing_parts[str(self.capacitor.latest().id)], self.primary)

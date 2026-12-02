@@ -166,7 +166,8 @@
                     {% if part_revision %}
                         <div class="overview-cards">
                             <div class="card-panel overview-card">
-                                <span class="eyebrow">Unit cost at {{ qty }}</span>
+                                <span class="eyebrow">Unit cost at {{ qty }}<i class="material-icons tooltipped overview-help" data-position="top"
+                                        data-tooltip="One unit's cost when building {{ qty }}: each line at its best price for that volume, from its primary manufacturer part or, if that has no sellers, an alternate.">help_outline</i></span>
                                 <div id="specs-unit-cost" class="overview-figure"><span id="sourcing-est-cost">{{ indented_bom.unit_cost|default_if_none:'-' }}</span><i
                                         id="sourcing-est-cost-live" class="material-icons teal-text text-darken-1 tooltipped sourcing-live-marker"
                                         style="display: none; font-size: 16px; vertical-align: middle; cursor: help;"
@@ -182,7 +183,8 @@
                                 </form>
                             </div>
                             <div class="card-panel overview-card">
-                                <span class="eyebrow">Order total with MOQs</span>
+                                <span class="eyebrow">Order total with MOQs<i class="material-icons tooltipped overview-help" data-position="top"
+                                        data-tooltip="What ordering enough for {{ qty }} units costs once each line is rounded up to its seller's minimum order quantity. NRE is shown below.">help_outline</i></span>
                                 <div class="overview-figure"><span id="sourcing-est-cost-per-order">{{ indented_bom.out_of_pocket_cost|default_if_none:'-' }}</span><i
                                         id="sourcing-est-cost-per-order-live" class="material-icons teal-text text-darken-1 tooltipped sourcing-live-marker"
                                         style="display: none; font-size: 16px; vertical-align: middle; cursor: help;"
@@ -415,6 +417,7 @@
         // Part picture upload/replace/remove modal
         $(document).ready(function () {
             M.Modal.init(document.querySelectorAll('.modal'));
+            M.Tooltip.init(document.querySelectorAll('.overview-help'));
         });
 
         // For dropdown menu
@@ -719,11 +722,30 @@
                     sellerNameElement.html(html);
                 }
             }
+            updateManufacturerPartCells(basePrefix, prid, part['manufacturer_part']);
             setCellText($(basePrefix + '-ext-qty-' + prid), part['total_extended_quantity']);
             setCellText($(basePrefix + '-order-qty-' + prid), part['order_quantity']);
             const orderCost = part['order_cost'];
             setCellText($(basePrefix + '-ext-cost-' + prid),
                 orderCost === null || orderCost === undefined ? null : currencyUnit + parseFloat(orderCost).toFixed(2));
+        }
+
+        // Live pricing can move a line onto another manufacturer part's offer; keep its MPN beside its seller.
+        function updateManufacturerPartCells(basePrefix, prid, manufacturerPart) {
+            if (!manufacturerPart) return;
+            $(basePrefix + '-manufacturer-name-' + prid).text(manufacturerPart['manufacturer_name'] || '');
+            const mpnElement = $(basePrefix + '-mpn-' + prid);
+            const mpn = manufacturerPart['manufacturer_part_number'] || '';
+            if (manufacturerPart['link']) {
+                mpnElement.empty().append($('<a target="_blank">').attr('href', manufacturerPart['link']).text(mpn)
+                    .append('&nbsp;<i class="material-icons" style="font-size: 14px;">open_in_new</i>'));
+            } else {
+                mpnElement.text(mpn);
+            }
+            if (!manufacturerPart['is_primary']) {
+                mpnElement.append(' ', $('<span class="chip chip-neutral">').text('Alternate')
+                    .attr('title', 'Priced from this alternate because the primary manufacturer part has no seller records'));
+            }
         }
 
         function setCellText(element, value) {

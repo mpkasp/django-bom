@@ -158,8 +158,8 @@ Read (scope `read`):
 | `get_organization` | | number scheme, part-number lengths, currency, part classes and property definitions, `token_level` (read, edit or release), whether change orders are enabled and whether releasing needs approval |
 | `search_parts` | `query=''`, `part_class_code?`, `limit=25` | matches on part number, synopsis, MPN, manufacturer |
 | `get_part` | `part_number`, `revision?` | part, latest/requested revision, properties, manufacturer parts with seller parts |
-| `get_bom` | `part_number`, `revision?`, `quantity=1`, `flat=false` | indented or flat BOM: lines, counts, references, DNL, seller, cost, totals |
-| `price_bom` | `part_number`, `quantity`, `revision?` | cost totals at the cheapest seller per line, and the lines with no price |
+| `get_bom` | `part_number`, `revision?`, `quantity=1`, `flat=false` | indented or flat BOM: lines, counts, references, DNL, manufacturer part, seller, cost, totals |
+| `price_bom` | `part_number`, `quantity`, `revision?` | cost totals at each line's seller (cheapest on the primary manufacturer part, else on an alternate), and the lines with no price |
 | `where_used` | `part_number` | assemblies containing the part, at every level |
 | `lookup_sourcing` | `manufacturer_part_number` | live offers via the organization's configured provider (BYOK); never persisted |
 | `export_bom_csv` | `part_number`, `revision?`, `layout='indented'` | the CSV text the UI export produces; layout is `indented`, `single_level` or `flat` |
