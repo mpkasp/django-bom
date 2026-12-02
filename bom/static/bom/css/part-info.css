@@ -228,6 +228,13 @@ a.part-thumb-empty:hover {
     padding: 16px 20px;
 }
 
+.overview-help {
+    font-size: 14px;
+    margin-left: 4px;
+    vertical-align: text-bottom;
+    cursor: help;
+}
+
 .overview-figure {
     font-size: 1.8rem;
     margin: 6px 0 2px;

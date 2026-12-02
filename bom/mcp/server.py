@@ -105,8 +105,9 @@ def get_part(ctx: Context, part_number: str, revision: str | None = None) -> dic
 
 @mcp.tool(annotations=READ_ONLY)
 def get_bom(ctx: Context, part_number: str, revision: str | None = None, quantity: int = 1, flat: bool = False) -> dict:
-    """The bill of materials for an assembly at a build quantity: each line's quantities, references, chosen seller,
-    and cost, plus unit, NRE, and out-of-pocket totals. Indented (default) keeps sub-assembly structure; flat
+    """The bill of materials for an assembly at a build quantity: each line's quantities, references, chosen seller
+    with the manufacturer part it sells, and cost, plus unit, NRE, and out-of-pocket totals. A line buys from its
+    primary manufacturer part's cheapest seller, or an alternate's when the primary has none. Indented (default) keeps sub-assembly structure; flat
     merges each part into one line across the whole tree."""
     with tool_call(ctx, 'get_bom') as actor:
         part_revision = parts.revision_from_number(actor.organization, part_number, revision)
@@ -115,8 +116,9 @@ def get_bom(ctx: Context, part_number: str, revision: str | None = None, quantit
 
 @mcp.tool(annotations=READ_ONLY)
 def price_bom(ctx: Context, part_number: str, quantity: int, revision: str | None = None) -> dict:
-    """Cost totals for building `quantity` units of an assembly using each part's cheapest seller at that volume,
-    plus the lines that have no pricing."""
+    """Cost totals for building `quantity` units of an assembly using, for each part, the cheapest seller at that
+    volume of its primary manufacturer part (or of an alternate when the primary has none), plus the lines that have
+    no pricing."""
     with tool_call(ctx, 'price_bom') as actor:
         part_revision = parts.revision_from_number(actor.organization, part_number, revision)
         report = boms.bom_report(part_revision, quantity=max(1, quantity), flat=True)

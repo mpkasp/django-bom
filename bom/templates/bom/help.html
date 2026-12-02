@@ -332,7 +332,9 @@
                             part.
                         </li>
                     </ul>
-                    <p>Both views show per-unit and extended costs based on sourcing data.</p>
+                    <p>Both views show per-unit and extended costs based on sourcing data. Each line's manufacturer and
+                        manufacturer part number are those of the part it is priced from; an <strong>Alternate</strong> chip
+                        marks a line priced from an alternate because its primary has no seller records.</p>
                 </div>
 
                 <div class="section">
@@ -388,8 +390,10 @@
                         estimation and live sourcing lookups. Use <strong>Make primary</strong> on the Edit page to
                         change it.</p>
                     <p>Each manufacturer part can have one or more <strong>seller records</strong> (distributor name,
-                        seller part number, unit cost, NRE cost, MOQ, MPQ, lead time). IndaBOM selects the <strong>optimal
-                            seller</strong> — the lowest total cost at the required quantity — for cost roll-ups.</p>
+                        seller part number, unit cost, NRE cost, MOQ, MPQ, lead time). Cost roll-ups use the <strong>optimal
+                            seller</strong> of the primary manufacturer part — the lowest total cost at the required
+                        quantity. If the primary has no seller records, the optimal seller among the alternates is used
+                        instead, and the BOM shows that alternate's manufacturer part number.</p>
 
                     <h4>Approval Status</h4>
                     <p>Manufacturers and sellers each have an approval status:</p>

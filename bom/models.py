@@ -739,7 +739,8 @@ class PartRevision(models.Model):
             extended_quantity = parent_qty * qty
             total_extended_quantity = top_level_quantity * extended_quantity
 
-            seller_part = SellerPart.optimal(seller_parts_by_part_id[part_revision.part_id], int(total_extended_quantity))
+            seller_part = SellerPart.preferred(seller_parts_by_part_id[part_revision.part_id],
+                                               part_revision.part.primary_manufacturer_part_id, int(total_extended_quantity))
 
             bom.append_item_and_update(PartIndentedBomItem(
                 bom_id=bom_item_id,
@@ -778,7 +779,8 @@ class PartRevision(models.Model):
             extended_quantity = parent_qty * qty
             total_extended_quantity = top_level_quantity * extended_quantity
 
-            seller_part = SellerPart.optimal(seller_parts_by_part_id[part_revision.part_id], int(total_extended_quantity))
+            seller_part = SellerPart.preferred(seller_parts_by_part_id[part_revision.part_id],
+                                               part_revision.part.primary_manufacturer_part_id, int(total_extended_quantity))
 
             try:
                 do_not_load = subpart.do_not_load
@@ -1164,6 +1166,14 @@ class SellerPart(models.Model, AsDictModel):
                     pass
 
         return seller
+
+    @staticmethod
+    def preferred(seller_parts, primary_manufacturer_part_id, quantity):
+        """The seller part a BOM line buys: the optimal offer on the part's primary manufacturer part, else on any of
+        its manufacturer parts, so a line's manufacturer and seller always describe the same part."""
+        primary_seller_parts = [seller_part for seller_part in seller_parts
+                                if seller_part.manufacturer_part_id == primary_manufacturer_part_id]
+        return SellerPart.optimal(primary_seller_parts or seller_parts, quantity)
 
     def order_quantity(self, extended_quantity):
         order_qty = extended_quantity

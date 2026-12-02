@@ -19,6 +19,7 @@ def bom_report(part_revision, quantity=1, flat=False):
 
     items = []
     for item in bom.parts.values():
+        manufacturer_part = item.manufacturer_part
         line = {
             'part_number': item.part.full_part_number(),
             'revision': item.part_revision.revision,
@@ -30,6 +31,8 @@ def bom_report(part_revision, quantity=1, flat=False):
             'do_not_load': item.do_not_load,
             'order_quantity': item.order_quantity,
             'order_cost': str(item.order_cost.amount) if item.order_cost is not None else None,
+            'manufacturer': manufacturer_part.manufacturer.name if manufacturer_part and manufacturer_part.manufacturer else None,
+            'manufacturer_part_number': manufacturer_part.manufacturer_part_number if manufacturer_part else None,
             'seller': item.seller_part.seller.name if item.seller_part else None,
             'unit_cost': str(item.seller_part.unit_cost.amount) if item.seller_part else None,
         }

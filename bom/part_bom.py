@@ -89,13 +89,15 @@ class PartBom(AsDictModel):
             self.update_bom_for_part(bom_part)
 
     def sourcing_parts(self):
+        """The manufacturer part each sourcing-enabled line is live-priced from: its primary, else its first."""
         sourcing_items = {}
         for bom_id, item in self.parts.items():
-            if item.part.id not in sourcing_items and item.part.number_class.sourcing_enabled:
-                for manufacturer_part in item.part.manufacturerpart_set.all():
-                    sourcing_items.update({bom_id: manufacturer_part})
-                    if not manufacturer_part.sourcing_disable:
-                        sourcing_items.update({bom_id: manufacturer_part})
+            if item.part.number_class.sourcing_enabled:
+                manufacturer_parts = item.part.manufacturerpart_set.all()
+                manufacturer_part = next((mp for mp in manufacturer_parts if mp.id == item.part.primary_manufacturer_part_id),
+                                         next(iter(manufacturer_parts), None))
+                if manufacturer_part is not None:
+                    sourcing_items[bom_id] = manufacturer_part
         return sourcing_items
 
     def manufacturer_parts(self, source_mouser=False):
@@ -138,6 +140,13 @@ class PartBomItem(AsDictModel):
 
         self.api_info = None
 
+    @property
+    def manufacturer_part(self):
+        """The manufacturer part the line is priced from, else the part's primary one."""
+        if self.seller_part is not None:
+            return self.seller_part.manufacturer_part
+        return self.part.primary_manufacturer_part
+
     def extended_cost(self):
         try:
             raw_cost = self.extended_quantity * self.seller_part.unit_cost
@@ -169,10 +178,20 @@ class PartBomItem(AsDictModel):
         dict['order_quantity'] = self.order_quantity
         dict['order_cost'] = float(self.order_cost.amount) if self.order_cost is not None else None
         dict['seller_part'] = self.seller_part.as_dict() if self.seller_part is not None else None
+        manufacturer_part = self.manufacturer_part
+        dict['manufacturer_part'] = {
+            'id': manufacturer_part.id,
+            'manufacturer_name': manufacturer_part.manufacturer.name if manufacturer_part.manufacturer else '',
+            'manufacturer_part_number': manufacturer_part.manufacturer_part_number,
+            'link': manufacturer_part.link,
+            'is_primary': manufacturer_part.id == self.part.primary_manufacturer_part_id,
+        } if manufacturer_part is not None else None
         dict['api_info'] = self.api_info if self.api_info else None
         return dict
 
     def as_dict_for_export(self):
+        manufacturer_part = self.manufacturer_part
+        manufacturer = manufacturer_part.manufacturer if manufacturer_part is not None else None
         row = {
             'part_number': self.part.full_part_number(),
             'quantity': self.quantity,
@@ -182,9 +201,9 @@ class PartBomItem(AsDictModel):
             'part_synopsis': self.part_revision.synopsis(),
             'part_description': self.part_revision.description,
             'part_revision': self.part_revision.revision,
-            'part_manufacturer': self.part.primary_manufacturer_part.manufacturer.name if self.part.primary_manufacturer_part is not None and self.part.primary_manufacturer_part.manufacturer is not None else '',
-            'part_manufacturer_part_number': self.part.primary_manufacturer_part.manufacturer_part_number if self.part.primary_manufacturer_part is not None else '',
-            'manufacturer_approval_status': self.part.primary_manufacturer_part.manufacturer.approval_status if self.part.primary_manufacturer_part is not None and self.part.primary_manufacturer_part.manufacturer is not None else '',
+            'part_manufacturer': manufacturer.name if manufacturer is not None else '',
+            'part_manufacturer_part_number': manufacturer_part.manufacturer_part_number if manufacturer_part is not None else '',
+            'manufacturer_approval_status': manufacturer.approval_status if manufacturer is not None else '',
             'part_ext_qty': self.extended_quantity,
             'part_order_qty': self.order_quantity,
             'part_seller': self.seller_part.seller.name if self.seller_part is not None else '',
@@ -205,17 +224,16 @@ class PartBomItem(AsDictModel):
         return row
 
     def manufacturer_parts_for_export(self):
+        manufacturer_part = self.manufacturer_part
         return [mp.as_dict_for_export() for mp in self.part.manufacturerpart_set.all()
-                if mp.id != self.part.primary_manufacturer_part_id]
+                if manufacturer_part is None or mp.id != manufacturer_part.id]
 
     def seller_parts_for_export(self):
-        """Expects the part's manufacturer parts to have gone through ManufacturerPart.prefetch_seller_parts."""
-        manufacturer_parts = self.part.manufacturerpart_set.all()
-        primary_optimal_seller = next((mp.optimal_seller_part for mp in manufacturer_parts
-                                       if mp.id == self.part.primary_manufacturer_part_id), None)
-        seller_parts = sorted((sp for mp in manufacturer_parts for sp in mp.sellerpart_set.all()),
+        """The seller parts of every manufacturer part of the line's part, except the one the line is priced from.
+        Expects the part's manufacturer parts to have their sellerpart_set prefetched."""
+        seller_parts = sorted((sp for mp in self.part.manufacturerpart_set.all() for sp in mp.sellerpart_set.all()),
                               key=lambda sp: (sp.seller_id, sp.minimum_order_quantity))
-        return [sp.as_dict_for_export() for sp in seller_parts if sp != primary_optimal_seller]
+        return [sp.as_dict_for_export() for sp in seller_parts if sp != self.seller_part]
 
     def __str__(self):
         return f'{self.part.full_part_number()}, qty: {self.quantity}'
