@@ -342,6 +342,13 @@ class MCPAccessLevelTest(MCPTestCase):
             self.assertFalse(tools[name]['annotations']['destructiveHint'], name)
         self.assertTrue(tools['remove_subpart']['annotations']['destructiveHint'])
 
+    def test_every_tool_has_a_title_and_says_whether_it_reaches_outside_the_organization(self):
+        tools = self.tools()
+
+        for name, tool in tools.items():
+            self.assertTrue(tool.get('title'), name)
+            self.assertEqual(tool['annotations']['openWorldHint'], name == 'lookup_sourcing', name)
+
     def test_a_read_token_reads_and_is_refused_every_write(self):
         client = self.mcp(self.read_plaintext)
         organization, _ = client.call('get_organization')
