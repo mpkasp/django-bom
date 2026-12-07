@@ -23,7 +23,7 @@ If you already have a django project, you can skip to [Add Django Bom To Your Ap
    * [Installation pitfalls](#installation-pitfalls)
    
 ## Start From Scratch: Add to a new Django project
-1. Create and activate a virtual environment (Python 3.10+):
+1. Create and activate a virtual environment (Python 3.11+):
 ```
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
