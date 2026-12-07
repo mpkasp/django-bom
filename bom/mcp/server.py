@@ -18,9 +18,11 @@ from bom.services.search import latest_part_revisions, search_parts
 
 logger = logging.getLogger(__name__)
 
-READ_ONLY = ToolAnnotations(read_only_hint=True)
-WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False)
-DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True)
+# Only lookup_sourcing reaches outside the organization's own data, to the distributor APIs.
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+READ_ONLY_EXTERNAL = ToolAnnotations(read_only_hint=True, open_world_hint=True)
+WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
 
 auth_settings = oauth_auth_settings()
 
@@ -72,7 +74,7 @@ def tool_call(ctx, name):
                     actor.user.id, outcome, (time.monotonic() - started) * 1000)
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=READ_ONLY, title='Get organization settings')
 def get_organization(ctx: Context) -> dict:
     """The caller's organization: part numbering scheme and lengths, currency, part classes, and property
     definitions, plus token_level (read: look things up; edit: also edit Drafts, revise, and build and submit change
@@ -86,7 +88,7 @@ def get_organization(ctx: Context) -> dict:
         return summary
 
 
-@mcp.tool(name='search_parts', annotations=READ_ONLY)
+@mcp.tool(name='search_parts', annotations=READ_ONLY, title='Search parts')
 def search_parts_tool(ctx: Context, query: str = '', part_class_code: str | None = None, limit: int = 25) -> list[dict]:
     """Search parts by part number, description/synopsis, manufacturer part number, or manufacturer name.
     Double-quote phrases to keep them together. An empty query lists parts, optionally filtered by part class."""
@@ -96,14 +98,14 @@ def search_parts_tool(ctx: Context, query: str = '', part_class_code: str | None
         return [parts.part_summary(revision) for revision in latest_part_revisions(part_ids)]
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=READ_ONLY, title='Get part')
 def get_part(ctx: Context, part_number: str, revision: str | None = None) -> dict:
     """A part's latest (or given) revision with its properties, revisions, manufacturer parts, and seller pricing."""
     with tool_call(ctx, 'get_part') as actor:
         return parts.part_detail(parts.revision_from_number(actor.organization, part_number, revision))
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=READ_ONLY, title='Get BOM')
 def get_bom(ctx: Context, part_number: str, revision: str | None = None, quantity: int = 1, flat: bool = False) -> dict:
     """The bill of materials for an assembly at a build quantity: each line's quantities, references, chosen seller
     with the manufacturer part it sells, and cost, plus unit, NRE, and out-of-pocket totals. A line buys from its
@@ -114,7 +116,7 @@ def get_bom(ctx: Context, part_number: str, revision: str | None = None, quantit
         return boms.bom_report(part_revision, quantity=max(1, quantity), flat=flat)
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=READ_ONLY, title='Price BOM')
 def price_bom(ctx: Context, part_number: str, quantity: int, revision: str | None = None) -> dict:
     """Cost totals for building `quantity` units of an assembly using, for each part, the cheapest seller at that
     volume of its primary manufacturer part (or of an alternate when the primary has none), plus the lines that have
@@ -126,7 +128,7 @@ def price_bom(ctx: Context, part_number: str, quantity: int, revision: str | Non
         return report
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=READ_ONLY, title='Export BOM as CSV')
 def export_bom_csv(ctx: Context, part_number: str, revision: str | None = None, layout: str = 'indented') -> str:
     """The same CSV the IndaBOM Export button downloads, as text. Layout `indented` keeps the whole tree,
     `single_level` lists only the assembly's direct lines, and `flat` merges each part into one line across the tree."""
@@ -135,14 +137,14 @@ def export_bom_csv(ctx: Context, part_number: str, revision: str | None = None, 
         return boms.bom_csv(part_revision, layout=layout)
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=READ_ONLY, title='Find where a part is used')
 def where_used(ctx: Context, part_number: str) -> list[dict]:
     """Every assembly, at every level, that contains the part."""
     with tool_call(ctx, 'where_used') as actor:
         return boms.where_used(parts.part_from_number(actor.organization, part_number))
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=READ_ONLY_EXTERNAL, title='Look up distributor sourcing')
 def lookup_sourcing(ctx: Context, manufacturer_part_number: str) -> list[dict]:
     """Live distributor offers (stock, lead time, price breaks) for a manufacturer part number from the
     organization's configured sourcing provider. Nothing is saved; use add_seller_part to record a price."""
@@ -154,7 +156,7 @@ def _recorded_as(actor):
     return {'api_token': actor.token, 'agent_client': actor.agent_client}
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Create part')
 def create_part(ctx: Context, description: str, part_class_code: str | None = None, number_item: str | None = None,
                 number_variation: str | None = None, properties: dict[str, str] | None = None,
                 property_units: dict[str, str] | None = None, manufacturer: str | None = None,
@@ -174,7 +176,7 @@ def create_part(ctx: Context, description: str, part_class_code: str | None = No
         return parts.part_detail(part_revision)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Update draft revision')
 def update_part_revision(ctx: Context, part_number: str, description: str | None = None,
                          properties: dict[str, str] | None = None, revision: str | None = None) -> dict:
     """Set the description and/or property values (codes from get_organization) of a part's Draft revision, saved
@@ -189,7 +191,7 @@ def update_part_revision(ctx: Context, part_number: str, description: str | None
         return parts.part_detail(part_revision)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Start new revision')
 def revise_part(ctx: Context, part_number: str) -> dict:
     """Create the next Draft revision of a part now, copied from its latest Released or In Review revision with its
     BOM and properties, as the Revise button does, and return it. Refused when the part already has a newer Draft
@@ -201,7 +203,7 @@ def revise_part(ctx: Context, part_number: str) -> dict:
         return parts.part_detail(changes.revise_revision(source, actor.user, **_recorded_as(actor)))
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Add part to BOM')
 def add_subpart(ctx: Context, assembly_part_number: str, subpart_part_number: str, count: float = 1,
                 reference: str = '', do_not_load: bool = False, assembly_revision: str | None = None) -> dict:
     """Add a part to an assembly's Draft revision, saved immediately. `reference` holds comma-separated reference
@@ -215,7 +217,7 @@ def add_subpart(ctx: Context, assembly_part_number: str, subpart_part_number: st
         return boms.bom_report(part_revision)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Update BOM line')
 def update_subpart(ctx: Context, assembly_part_number: str, subpart_part_number: str, count: float | None = None,
                    reference: str | None = None, do_not_load: bool | None = None,
                    assembly_revision: str | None = None) -> dict:
@@ -231,7 +233,7 @@ def update_subpart(ctx: Context, assembly_part_number: str, subpart_part_number:
         return boms.bom_report(part_revision)
 
 
-@mcp.tool(annotations=DESTRUCTIVE)
+@mcp.tool(annotations=DESTRUCTIVE, title='Remove part from BOM')
 def remove_subpart(ctx: Context, assembly_part_number: str, subpart_part_number: str,
                    assembly_revision: str | None = None) -> dict:
     """Remove the line that uses `subpart_part_number` from an assembly's Draft revision, saved immediately. A
@@ -245,7 +247,7 @@ def remove_subpart(ctx: Context, assembly_part_number: str, subpart_part_number:
         return boms.bom_report(part_revision)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Upload BOM from CSV')
 def upload_bom(ctx: Context, assembly_part_number: str, csv_text: str, mode: str = 'add') -> dict:
     """Apply the BOM lines of an indented-BOM CSV (the format export_bom_csv produces; columns such as part_number,
     quantity, reference, level) to an assembly's Draft revision, saved immediately. `mode` `add` (default) adds the
@@ -265,7 +267,7 @@ def upload_bom(ctx: Context, assembly_part_number: str, csv_text: str, mode: str
                 'changed': changed, 'warnings': warnings}
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Add manufacturer part')
 def add_manufacturer_part(ctx: Context, part_number: str, manufacturer: str, manufacturer_part_number: str,
                           link: str | None = None, datasheet_url: str | None = None) -> dict:
     """Attach a manufacturer part number to a part, saved immediately, creating the manufacturer by name if it does
@@ -279,7 +281,7 @@ def add_manufacturer_part(ctx: Context, part_number: str, manufacturer: str, man
             **_recorded_as(actor)))
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Add seller price')
 def add_seller_part(ctx: Context, manufacturer_part_id: int, seller: str, unit_cost: str,
                     currency: str | None = None, minimum_order_quantity: int = 1, minimum_pack_quantity: int = 1,
                     lead_time_days: int | None = None, nre_cost: str = '0', seller_part_number: str = '',
@@ -393,7 +395,7 @@ REVISIONS_DOC = ("Each revision is `{part_number, revision?}`; `revision` defaul
                  "that is in no other change order can be added.")
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Create change order')
 def create_change_order(ctx: Context, title: str, rationale: str,
                         revisions: list[dict[str, str]] | None = None) -> dict:
     """Start a change order: the Draft revisions that are reviewed and released together. Give a short title and
@@ -408,7 +410,7 @@ def create_change_order(ctx: Context, title: str, rationale: str,
         return _change_order_detail(actor, change)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Add revision to change order')
 def add_to_change_order(ctx: Context, number: int, part_number: str, revision: str | None = None) -> dict:
     """Add a part's Draft revision (or the named revision) to a change order that is still a draft or was sent
     back. Only a Draft that is in no other change order can be added."""
@@ -419,7 +421,7 @@ def add_to_change_order(ctx: Context, number: int, part_number: str, revision: s
         return _change_order_detail(actor, change)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Remove revision from change order')
 def remove_from_change_order(ctx: Context, number: int, part_number: str, revision: str | None = None) -> dict:
     """Take a part's revision out of a change order that is still a draft or was sent back. The revision itself is
     kept, as a Draft."""
@@ -436,7 +438,7 @@ def remove_from_change_order(ctx: Context, number: int, part_number: str, revisi
         return _change_order_detail(actor, change)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Submit change order for review')
 def submit_change_order(ctx: Context, number: int) -> dict:
     """Send a change order you wrote for review. Its revisions are locked (In Review) until it is approved,
     rejected or withdrawn, so what is approved is what was reviewed. A change order that was rejected can be fixed
@@ -446,7 +448,7 @@ def submit_change_order(ctx: Context, number: int) -> dict:
         return _change_order_detail(actor, change_orders.submit(_change_order(actor, number), actor.user))
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Withdraw change order')
 def withdraw_change_order(ctx: Context, number: int) -> dict:
     """Close a change order you wrote without releasing anything. Its revisions stay as Drafts and can go into
     another change order."""
@@ -456,7 +458,7 @@ def withdraw_change_order(ctx: Context, number: int) -> dict:
         return _change_order_detail(actor, change)
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=READ_ONLY, title='Get change order')
 def get_change_order(ctx: Context, number: int) -> dict:
     """A change order: its title, rationale, status (draft, open: under review, applied: approved and released,
     rejected: sent back with rejection_reason, or withdrawn), author and url, and for each revision in it what
@@ -468,7 +470,7 @@ def get_change_order(ctx: Context, number: int) -> dict:
         return _change_order_detail(actor, _change_order(actor, number))
 
 
-@mcp.tool(annotations=READ_ONLY)
+@mcp.tool(annotations=READ_ONLY, title='List change orders')
 def list_change_orders(ctx: Context, status: str = 'open', limit: int = 25) -> list[dict]:
     """Change orders in the organization, newest first, filtered by status (draft, open, applied, rejected,
     withdrawn, or all)."""
@@ -480,7 +482,7 @@ def list_change_orders(ctx: Context, status: str = 'open', limit: int = 25) -> l
         return [_change_order_summary(change) for change in queryset[:max(1, min(limit, 200))]]
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Release revision')
 def release_revision(ctx: Context, part_number: str, revision: str | None = None, note: str = '') -> dict:
     """Release a part's Draft revision (the latest unless `revision` is given) directly, without a change order.
     Needs the release level, and the user's go-ahead: ask before calling. Draft assemblies that use the previous
@@ -501,7 +503,7 @@ def release_revision(ctx: Context, part_number: str, revision: str | None = None
         return parts.part_detail(released)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Approve change order')
 def approve_change_order(ctx: Context, number: int) -> dict:
     """Approve an open change order, which releases every revision in it together. Needs the release level, and the
     user's go-ahead: ask before calling. You approve as your person, so a change order they wrote or edited
@@ -513,7 +515,7 @@ def approve_change_order(ctx: Context, number: int) -> dict:
         return _change_order_detail(actor, change)
 
 
-@mcp.tool(annotations=WRITE)
+@mcp.tool(annotations=WRITE, title='Reject change order')
 def reject_change_order(ctx: Context, number: int, reason: str) -> dict:
     """Send an open change order back to its author with a reason. Needs the release level. Its revisions become
     Drafts again, to be fixed and submitted again under the same number."""
