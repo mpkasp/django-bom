@@ -203,6 +203,11 @@ class AbstractUserMeta(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, db_index=True, on_delete=models.CASCADE)
     organization = models.ForeignKey(settings.BOM_ORGANIZATION_MODEL, blank=True, null=True, on_delete=models.CASCADE)
     role = models.CharField(max_length=1, choices=ROLE_TYPES)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+
+    def mark_email_verified(self):
+        self.email_verified_at = timezone.now()
+        self.save(update_fields=['email_verified_at'])
 
     def get_or_create_organization(self):
         if self.organization is None:

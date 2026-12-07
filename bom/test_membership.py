@@ -4,11 +4,12 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core import mail
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from . import constants
 from .helpers import create_a_fake_organization, create_user_and_organization
+from .services.email_confirmation import confirm_email, send_email_confirmation
 
 
 class TestOrganizationInvites(TestCase):
@@ -40,6 +41,7 @@ class TestOrganizationInvites(TestCase):
         profile = self.invitee.bom_profile()
         self.assertEqual(profile.organization, self.organization)
         self.assertEqual(profile.role, constants.ROLE_TYPE_EDITOR)
+        self.assertIsNotNone(profile.email_verified_at)
 
     def test_only_the_invited_email_can_accept(self):
         self.send_invite()
@@ -171,27 +173,101 @@ class TestEmailChange(TestCase):
         User.objects.create_user('bob', 'Bob@Example.com', 'pw')
         self.client.force_login(self.user)
 
-    def change_email(self, email):
-        self.client.post(reverse('bom:settings'), {'submit-edit-user': '1', 'first_name': 'Kasper',
-                                                   'last_name': 'McFadden', 'email': email})
+    def change_email(self, email, first_name='Kasper'):
+        response = self.client.post(reverse('bom:settings'), {'submit-edit-user': '1', 'first_name': first_name,
+                                                              'last_name': 'McFadden', 'email': email}, follow=True)
         self.user.refresh_from_db()
+        return response
+
+    def confirm_path(self):
+        return re.search(r'https?://[^/]+(/\S+)', mail.outbox[-1].body).group(1)
 
     def test_email_used_by_another_account_is_rejected(self):
         original_email = self.user.email
         self.change_email('bob@example.com')
         self.assertEqual(self.user.email, original_email)
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_own_email_in_another_case_is_kept(self):
         self.change_email('KASPER@mcfadden.com')
         self.assertEqual(self.user.email, 'KASPER@mcfadden.com')
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_accounts_already_sharing_an_email_can_still_save(self):
         User.objects.filter(pk=self.user.pk).update(email='bob@example.com')
-        self.client.post(reverse('bom:settings'), {'submit-edit-user': '1', 'first_name': 'Renamed',
-                                                   'last_name': 'McFadden', 'email': 'bob@example.com'})
-        self.user.refresh_from_db()
+        self.change_email('bob@example.com', first_name='Renamed')
         self.assertEqual(self.user.first_name, 'Renamed')
 
-    def test_unused_email_is_saved(self):
-        self.change_email('kasper@example.com')
+    def test_blank_email_is_rejected(self):
+        original_email = self.user.email
+        self.change_email('')
+        self.assertEqual(self.user.email, original_email)
+
+    def test_new_email_waits_for_confirmation(self):
+        original_email = self.user.email
+        response = self.change_email('kasper@example.com', first_name='Renamed')
+        self.assertContains(response, 'We sent a confirmation link to kasper@example.com')
+        self.assertEqual(self.user.email, original_email)
+        self.assertEqual(self.user.first_name, 'Renamed')
+        self.assertEqual(mail.outbox[-1].to, ['kasper@example.com'])
+
+        response = self.client.get(self.confirm_path(), follow=True)
+        self.assertContains(response, 'kasper@example.com is confirmed')
+        self.user.refresh_from_db()
         self.assertEqual(self.user.email, 'kasper@example.com')
+        self.assertIsNotNone(self.user.bom_profile().email_verified_at)
+
+    def test_link_works_without_signing_in(self):
+        self.change_email('kasper@example.com')
+        self.client.logout()
+        self.client.get(self.confirm_path())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'kasper@example.com')
+
+    def test_link_is_stale_once_the_email_changes(self):
+        self.change_email('first@example.com')
+        first_path = self.confirm_path()
+        self.change_email('second@example.com')
+        self.client.get(self.confirm_path())
+
+        response = self.client.get(first_path, follow=True)
+        self.assertContains(response, 'This confirmation link is no longer valid')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'second@example.com')
+
+    def test_address_taken_before_confirming_is_rejected(self):
+        original_email = self.user.email
+        self.change_email('kasper@example.com')
+        User.objects.create_user('carol', 'Kasper@Example.com', 'pw')
+        response = self.client.get(self.confirm_path(), follow=True)
+        self.assertContains(response, 'Another account already uses kasper@example.com')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, original_email)
+
+    def test_expired_link_is_rejected(self):
+        original_email = self.user.email
+        self.change_email('kasper@example.com')
+        with patch('bom.services.email_confirmation.EMAIL_CONFIRMATION_MAX_AGE', timedelta(seconds=-1)):
+            response = self.client.get(self.confirm_path(), follow=True)
+        self.assertContains(response, 'This confirmation link has expired')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, original_email)
+
+    def test_tampered_link_is_rejected(self):
+        self.change_email('kasper@example.com')
+        response = self.client.get(self.confirm_path().replace(':', 'x:', 1), follow=True)
+        self.assertContains(response, 'This confirmation link is not valid')
+
+
+class TestEmailConfirmation(TestCase):
+    def setUp(self):
+        self.user, self.organization = create_user_and_organization()
+
+    def test_confirming_the_current_email_marks_it_verified(self):
+        request = RequestFactory().get('/')
+        send_email_confirmation(request, self.user, self.user.email)
+        self.assertEqual(mail.outbox[-1].subject, 'Confirm your email address')
+        token = re.search(r'/email/confirm/([^/]+)/', mail.outbox[-1].body).group(1)
+
+        self.assertEqual(confirm_email(token).email, self.user.email)
+        self.assertIsNotNone(self.user.bom_profile().email_verified_at)

@@ -46,6 +46,7 @@ bom_patterns = [
     path('export/vendor-prices/', views.export_vendor_prices, name='export-vendor-prices'),
     path('user-meta/<int:user_meta_id>/edit/', views.user_meta_edit, name='user-meta-edit'),
     path('organization/invite/<str:token>/', views.organization_invite, name='organization-invite'),
+    path('email/confirm/<str:token>/', views.confirm_email_address, name='confirm-email'),
     path('part-class/<int:part_class_id>/edit/', views.part_class_edit, name='part-class-edit'),
     path('part-class/create-starter/', views.part_class_create_starter, name='part-class-create-starter'),
     path('property-definition/add/', views.property_definition_edit, name='property-definition-add'),
