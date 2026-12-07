@@ -132,6 +132,23 @@ class MCPServerTest(MCPTestCase):
         self.assertNotIn('GET', response.headers['allow'])
         self.assertEqual(self.mcp(self.read_plaintext).rpc('tools/list').status_code, 200)
 
+    def test_offers_no_listen_stream_so_clients_do_not_hold_a_connection_open(self):
+        version = '2026-07-28'
+        meta = {'io.modelcontextprotocol/protocolVersion': version, 'io.modelcontextprotocol/clientCapabilities': {},
+                'io.modelcontextprotocol/clientInfo': {'name': 'test', 'version': '1'}}
+
+        def post(method, params):
+            return self.http.post('/mcp', headers={
+                **MCP_HEADERS, 'Authorization': f'Bearer {self.read_plaintext}',
+                'MCP-Protocol-Version': version, 'Mcp-Method': method,
+            }, json={'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': {**params, '_meta': meta}})
+
+        capabilities = post('server/discover', {}).json()['result']['capabilities']
+        self.assertFalse(capabilities['tools']['listChanged'])
+
+        response = post('subscriptions/listen', {'notifications': {'toolsListChanged': True}})
+        self.assertEqual(response.json()['error']['message'], 'Method not found')
+
     @override_settings(ALLOWED_HOSTS=['mcp.example.com'])
     def test_allows_configured_hosts_with_or_without_a_port(self):
         with TestClient(build_application()) as http:

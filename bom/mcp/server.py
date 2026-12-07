@@ -27,6 +27,10 @@ auth_settings = oauth_auth_settings()
 mcp = MCPServer(
     'IndaBOM',
     auth=auth_settings,
+    # The tool list never changes at runtime, so there is nothing to push. Unserved, the server advertises no
+    # listChanged and clients skip the subscriptions/listen stream, which would otherwise idle until Cloud Run
+    # times it out.
+    subscriptions=False,
     token_verifier=ConnectionTokenVerifier(auth_settings.resource_server_url) if auth_settings else None,
     instructions=(
         "Tools for reading and building bills of materials in the caller's IndaBOM organization. You act as the "
