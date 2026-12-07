@@ -20,6 +20,7 @@ from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.encoding import smart_str
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.html import format_html, format_html_join
@@ -97,6 +98,7 @@ from bom.services.changes import (log_event, newer_draft_revision, part_history,
                                   record_direct_edit, release_approval_required, release_preview, release_revision,
                                   revise_revision)
 from bom.services.diffs import revision_diff
+from bom.services.email_confirmation import InvalidEmailConfirmation, confirm_email, send_email_confirmation
 from bom.services.errors import ServiceError
 from bom.services.flags import change_orders_enabled
 from bom.services.imports import IMPORT_FORMS, IMPORT_LABELS, IMPORT_TYPE_NAMES, detect_import_kind, read_csv_header_names, run_import
@@ -391,6 +393,10 @@ def bom_settings(request, tab_anchor=None):
             user_form = UserForm(request.POST, instance=user)
             if user_form.is_valid():
                 user = user_form.save()
+                if user_form.pending_email:
+                    send_email_confirmation(request, user, user_form.pending_email)
+                    messages.info(request, f"We sent a confirmation link to {user_form.pending_email}. "
+                                           f"Your email changes to it when you open the link.")
             else:
                 add_form_error_messages(request, user_form)
 
@@ -894,10 +900,21 @@ def organization_invite(request, token):
     if request.method == 'POST' and invite_error is None:
         profile.organization = invite.organization
         profile.role = invite.role
+        profile.email_verified_at = timezone.now()
         profile.save()
         messages.success(request, f"Welcome to {invite.organization.name}.")
         return HttpResponseRedirect(reverse('bom:home'))
     return TemplateResponse(request, 'bom/organization-invite.html', locals())
+
+
+def confirm_email_address(request, token):
+    try:
+        user = confirm_email(token)
+    except InvalidEmailConfirmation as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, f"Thanks, {user.email} is confirmed.")
+    return HttpResponseRedirect(reverse('bom:settings', kwargs={'tab_anchor': 'user'}))
 
 
 @login_required(login_url=BOM_LOGIN_URL)

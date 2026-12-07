@@ -282,17 +282,37 @@ class UserCreateForm(UserCreationForm):
 
 
 class UserForm(forms.ModelForm):
+    email = forms.EmailField()
+
     class Meta:
         model = User
         fields = ['first_name', 'last_name', 'email']
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.current_email = self.instance.email
+
     def clean_email(self):
         # Only a changed address is checked, so people who already share one can still edit their name.
         email = self.cleaned_data['email']
-        email_changed = email.lower() != self.instance.email.lower()
-        if email and email_changed and User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+        email_changed = email.lower() != self.current_email.lower()
+        if email_changed and User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
             raise ValidationError('An account with this email address already exists.')
         return email
+
+    @property
+    def pending_email(self):
+        """A changed address, which is saved only once it's confirmed from the link sent to it."""
+        email = self.cleaned_data['email']
+        return email if email.lower() != self.current_email.lower() else None
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        if self.pending_email:
+            user.email = self.current_email
+        if commit:
+            user.save()
+        return user
 
 
 class OrganizationInviteForm(OrganizationFormMixin, forms.Form):
