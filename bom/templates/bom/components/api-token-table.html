@@ -1,3 +1,4 @@
+{% load bom_users %}
 <div class="responsive-table-wrapper">
     <table class="highlight part-list tight single-line api-tokens-table">
         <thead>
@@ -15,7 +16,7 @@
         {% for api_token in tokens %}
             <tr>
                 <td class="text-normal">{{ api_token.name }}</td>
-                {% if user_can_manage_members %}<td class="text-normal">{{ api_token.user.username }}</td>{% endif %}
+                {% if user_can_manage_members %}<td class="text-normal">{{ api_token.user|display_name }}</td>{% endif %}
                 {% if not connections %}<td><code>{{ api_token.prefix }}</code></td>{% endif %}
                 <td class="text-normal">
                     {% if connections and api_token.user == user %}

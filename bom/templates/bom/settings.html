@@ -53,7 +53,16 @@
                         <div class="row">
                             <div class="col s12">
                                 <p>Your role is: <b>{{ user.bom_profile.get_role_display }}</b></p>
-                                <p>Your username is: <b>{{ user.username }}</b></p>
+                                {% if user.email %}
+                                    {% if user.bom_profile.email_verified_at %}
+                                        <p>Your email is confirmed.</p>
+                                    {% else %}
+                                        <p>Your email isn't confirmed yet.
+                                            <button class="btn-flat waves-effect" type="submit"
+                                                    name="submit-resend-confirmation">Send confirmation link</button>
+                                        </p>
+                                    {% endif %}
+                                {% endif %}
                                 <p>To request a change in role please contact <a
                                         href="mailto:{{ organization.owner.email }}">{{ organization.owner.email }}</a>
                                     for
@@ -279,8 +288,7 @@
                                             {% endif %}
                                         </th>
                                         <th class="text-normal">Role</th>
-                                        <th class="text-normal">User Name</th>
-                                        <th class="text-normal">Full Name</th>
+                                        <th class="text-normal">Name</th>
                                         <th class="text-normal">Email</th>
                                         <th class="text-normal sorter-false"></th>
                                     </tr>
@@ -296,7 +304,6 @@
                                             <td class="text-normal">{% if org_user_meta.user_id == organization.owner_id %}
                                                 Owner{% else %}
                                                 {{ org_user_meta.get_role_display }}{% endif %}</td>
-                                            <td class="text-normal">{{ org_user_meta.user.username }}</td>
                                             <td class="text-normal">{{ org_user_meta.user.first_name }} {{ org_user_meta.user.last_name }}</td>
                                             <td class="text-normal"><a
                                                     href="mailto:{{ org_user_meta.user.email }}">{{ org_user_meta.user.email }}</a>

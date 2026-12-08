@@ -1,4 +1,5 @@
 {% extends 'bom/bom-base.html' %}
+{% load bom_users %}
 
 {% block head-title %}{{ title }}{% endblock %}
 
@@ -39,9 +40,9 @@
                             </td>
                             <td>
                                 {% if change.api_token %}
-                                    <span class="chip">{{ change.api_token.name }}</span> for {{ change.author.get_full_name|default:change.author.username }}
+                                    <span class="chip">{{ change.api_token.name }}</span> for {{ change.author|display_name }}
                                 {% else %}
-                                    {{ change.author.username }}
+                                    {{ change.author|display_name }}
                                 {% endif %}
                             </td>
                             <td>{% for revision in row.revisions %}{{ revision.part.full_part_number }} rev {{ revision.revision }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>

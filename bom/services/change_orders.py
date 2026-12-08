@@ -16,6 +16,7 @@ from bom.services.diffs import revision_diff
 from bom.services.errors import ServiceError
 from bom.services.flags import change_orders_enabled
 from bom.services.search import latest_part_revisions, search_parts
+from bom.utils import user_display_name
 
 
 def create_change_order(organization, user, title, rationale='', part_revisions=(), api_token=None, agent_client='',
@@ -332,7 +333,7 @@ def _require_open(change):
 
 def _require_editor(organization, user):
     if not user.has_perm(BomPerms.EDIT_PART, organization):
-        raise ServiceError(f"{user.username} cannot edit change orders in {organization.name}.")
+        raise ServiceError(f"{user_display_name(user)} cannot edit change orders in {organization.name}.")
 
 
 def _first_part(change):

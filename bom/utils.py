@@ -226,3 +226,8 @@ def parse_number(text):
             return n
     except: pass
     return None
+
+def user_display_name(user):
+    """How a person is shown to others: their name, else their email. The username is only a fallback for older
+    accounts with neither."""
+    return user.get_full_name() or user.email or user.username

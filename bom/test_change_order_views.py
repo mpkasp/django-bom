@@ -164,12 +164,12 @@ class ChangeOrderPageTest(ChangeOrderViewTestCase):
 
         change_orders.reject(change, self.reviewer, 'Make it shorter', api_token=reviewer_token)
         sent_back = self.client.get(self.url(change))
-        self.assertContains(sent_back, 'Rejected by reviewer via Claude')
-        self.assertContains(sent_back, 'Sent back by reviewer via Claude')
+        self.assertContains(sent_back, f'Rejected by {self.reviewer.email} via Claude')
+        self.assertContains(sent_back, f'Sent back by {self.reviewer.email} via Claude')
 
         change_orders.submit(change, self.user)
         change_orders.approve(change, self.reviewer, api_token=reviewer_token)
-        self.assertContains(self.client.get(self.url(change)), 'Approved by reviewer via Claude')
+        self.assertContains(self.client.get(self.url(change)), f'Approved by {self.reviewer.email} via Claude')
 
     def test_an_admin_author_approves_with_the_recorded_override(self):
         draft = self.working_draft(self.released('Bracket'), 'Bracket, longer')

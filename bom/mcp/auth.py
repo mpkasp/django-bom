@@ -15,6 +15,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from starlette.datastructures import Headers
 
 from bom.models import APIToken
+from bom.utils import user_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +169,7 @@ class Actor:
 
     def require_permission(self, permission, obj=None):
         if not self.user.has_perm(permission, obj if obj is not None else self.organization):
-            raise ToolError(f"{self.user.username} does not have permission {permission!r} in {self.organization.name}.")
+            raise ToolError(f"{user_display_name(self.user)} does not have permission {permission!r} in {self.organization.name}.")
 
     def require_write(self, permission, obj=None):
         self.require_scope(APIToken.SCOPE_WRITE)

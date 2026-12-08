@@ -2,6 +2,7 @@
 
 {% load static %}
 {% load djmoney %}
+{% load bom_users %}
 
 {% block head-title %}{{ part.full_part_number }}{% if part_revision %} {{ part_revision.synopsis }}{% endif %}{% endblock %}
 
@@ -297,9 +298,9 @@
                                         <td class="text-nowrap">{{ change.resolved_at|date:"M j, Y H:i" }}</td>
                                         <td>
                                             {% if change.api_token %}
-                                                <span class="chip">{% if change.agent_client %}{{ change.agent_client }} &middot; {% endif %}{{ change.api_token.name }}</span> for {{ change.author.username }}
+                                                <span class="chip">{% if change.agent_client %}{{ change.agent_client }} &middot; {% endif %}{{ change.api_token.name }}</span> for {{ change.author|display_name }}
                                             {% else %}
-                                                {{ change.author.username }}
+                                                {{ change.author|display_name }}
                                             {% endif %}
                                         </td>
                                         <td>

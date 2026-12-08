@@ -15,6 +15,7 @@ from bom.permissions import BomPerms
 from bom.services import change_display, change_orders, changes
 from bom.services.errors import ServiceError
 from bom.services.flags import change_orders_enabled
+from bom.utils import user_display_name
 from bom.views.views import BOM_LOGIN_URL
 
 LIST_FILTERS = (('open', 'Open'), ('drafts', 'Drafts and sent back'), ('released', 'Released'), ('history', 'History'))
@@ -123,7 +124,7 @@ def change_review(request, organization, number):
         'head_title': f'Change order #{change.number}', 'name': 'changes', 'profile': user.bom_profile(),
         'organization': organization, 'change': change, 'cards': cards, 'staged_items': staged_items,
         'status_label': _status_label(change, bool(cards)),
-        'author_name': change.author.get_full_name() or change.author.username,
+        'author_name': user_display_name(change.author),
         'resolved_verb': 'Approved' if is_applied and cards else RESOLVED_VERBS.get(
             change.status, change.get_status_display()),
         'is_applied': is_applied, 'is_editable': is_editable,

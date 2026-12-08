@@ -5,7 +5,7 @@
     <form method="post" action="{% url 'logout' %}" style="display:inline;">
         {% csrf_token %}
         <button type="submit" title="IndaBOM | Log Out" style="background:none;border:none;padding:0;margin:0;color:inherit;cursor:pointer;">
-            Logout [{{ user.username }}]
+            Logout [{{ user.email|default:user.username }}]
         </button>
     </form>
 </li>
