@@ -27,10 +27,14 @@
                         <h5>claude.ai and Claude Desktop</h5>
                         <p>Open <b>Settings → Connectors</b>, choose <b>Add custom connector</b>, enter the address
                             above, then connect and sign in.</p>
-                        <h5>Cursor</h5>
-                        <p>Add this to <code>~/.cursor/mcp.json</code>, then choose <b>Connect</b> next to indabom in
-                            Cursor's MCP settings.</p>
+                        <h5>Grok Build (formerly Cursor)</h5>
+                        <p><a href="{{ install_links.cursor }}">Add to Grok Build</a>, or add this to
+                            <code>~/.cursor/mcp.json</code>, then choose <b>Connect</b> next to indabom in Grok Build's MCP
+                            settings.</p>
                         <pre style="overflow-x: auto;"><code>{"mcpServers": {"indabom": {"url": "{{ mcp_url }}"}}}</code></pre>
+                        <h5>VS Code</h5>
+                        <p><a href="{{ install_links.vscode }}">Add to VS Code</a>, confirm in VS Code, then sign in to
+                            IndaBOM when it asks.</p>
                     </div>
                 {% endif %}
 
@@ -38,12 +42,12 @@
                     <h3>{% if oauth_enabled %}Or paste a token{% else %}Connect with a token{% endif %}</h3>
                     <p>Create a token in <a href="{% url 'bom:settings' 'api' %}">Settings → Connected apps</a> under Personal access tokens, copy it
                         when it is shown (it is shown once), and give it to your client. This works with clients that
-                        let you set a header, such as Claude Code and Cursor.{% if oauth_enabled %} Connectors in
+                        let you set a header, such as Claude Code and Grok Build.{% if oauth_enabled %} Connectors in
                         claude.ai and Claude Desktop need the sign-in method above.{% else %} Connectors in claude.ai
                         and Claude Desktop cannot send a header, so they cannot use a token.{% endif %}</p>
                     <h5>Claude Code</h5>
                     <pre style="overflow-x: auto;"><code>claude mcp add --transport http indabom {{ mcp_url }} --header "Authorization: Bearer &lt;token&gt;"</code></pre>
-                    <h5>Cursor</h5>
+                    <h5>Grok Build</h5>
                     <pre style="overflow-x: auto;"><code>{"mcpServers": {"indabom": {"url": "{{ mcp_url }}", "headers": {"Authorization": "Bearer &lt;token&gt;"}}}}</code></pre>
                 </div>
 
@@ -51,17 +55,19 @@
                     <h3>What the assistant may do</h3>
                     <ul class="browser-default">
                         <li><strong>Read</strong>: look up parts, BOMs and where parts are used.</li>
-                        <li><strong>Edit</strong>: also edit Draft revisions, revise Released parts, and build
-                            and submit change orders. Edits are saved at once and recorded in the part's
-                            history.</li>
-                        <li><strong>Edit and release</strong>: also release revisions and approve or reject change
-                            orders, as you. The assistant cannot approve a change order you wrote or edited unless you
-                            are the only member.</li>
+                        <li><strong>Edit</strong>: also edit Draft revisions, revise Released parts, and, if your
+                            organization uses change orders, build and submit them. Edits are saved at once and
+                            recorded in the part's history.</li>
+                        <li><strong>Edit and release</strong>: also release revisions and, with change orders, approve
+                            or reject them, as you. The assistant cannot approve a change order you wrote or edited
+                            unless you are the only member.</li>
                     </ul>
-                    <p>To change a Released part, the assistant revises it, edits the new Draft, and puts the Draft in a
-                        change order for review. A person approves it in IndaBOM, or, at the Edit and release level, the
-                        assistant approves it for you after asking. Releasing and approving are not possible at the
-                        Read or Edit level.</p>
+                    <p>To change a Released part, the assistant revises it and edits the new Draft. Without change
+                        orders, the Draft is released directly: by a person in IndaBOM, or by the assistant at the Edit
+                        and release level, after asking. If your organization uses change orders, the assistant puts
+                        the Draft in a change order for review instead, and a person approves it in IndaBOM, or, at the
+                        Edit and release level, the assistant approves it for you after asking. Releasing and approving
+                        are not possible at the Read or Edit level.</p>
                     <p>{% if oauth_enabled %}You choose the level when you sign in and can change it later in
                         <a href="{% url 'bom:settings' 'api' %}">Settings → Connected apps</a>; the change applies to
                         the assistant's next request, with no need to reconnect. A token's level is set when you

@@ -192,7 +192,7 @@ To set this up you just need to add your API key to local_settings.py as shown i
 To update rates, migrate and run `python manage.py update_rates`. Some day we will need to add a (celerybeat?) task to update rates on a schedule. Explained more [here](https://github.com/django-money/django-money#working-with-exchange-rates).
 
 ## MCP Server
-django-bom ships an [MCP](https://modelcontextprotocol.io) server so AI clients (Claude Code, Claude Desktop, Cursor, ...)
+django-bom ships an [MCP](https://modelcontextprotocol.io) server so AI clients (Claude Code, Claude Desktop, Grok Build, VS Code, ...)
 can read and build BOMs in a user's organization. Design notes live in [docs/mcp-server-design.md](docs/mcp-server-design.md).
 
 Run it standalone with an ASGI server; Django is served alongside it:
@@ -210,7 +210,7 @@ sign-in; the user then picks what the assistant may do (Read, Edit, or Edit and 
 ```
 claude mcp add --transport http indabom https://your-host/mcp
 ```
-Then run `/mcp` in Claude Code, choose indabom and Authenticate. claude.ai, Claude Desktop and Cursor connect the same
+Then run `/mcp` in Claude Code, choose indabom and Authenticate. claude.ai, Claude Desktop, Grok Build and VS Code connect the same
 way. Each connected app appears in Settings > Connected apps, where its owner can change its access level (effective on the next call) or revoke it; revoking also revokes its OAuth tokens.
 
 To enable it, install [django-oauth-toolkit](https://django-oauth-toolkit.readthedocs.io) in the host (django-bom does
