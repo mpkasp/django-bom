@@ -140,6 +140,9 @@ def bind_create_part(organization, description, part_class_code=None, number_ite
     if organization.number_scheme == constants.NUMBER_SCHEME_SEMI_INTELLIGENT:
         part_data['number_class'] = part_class_code or ''
         part_class = PartClass.objects.filter(organization=organization, code=part_class_code).first()
+    elif part_class_code:
+        raise ServiceError('Could not create part.', {
+            'part_class_code': ['Intelligent part numbering has no part classes; leave part_class_code out.']})
     part_form = PartForm(part_data, organization=organization)
 
     revision_data = {'revision': revision, 'description': description}

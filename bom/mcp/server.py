@@ -114,7 +114,7 @@ def get_bom(ctx: Context, part_number: str, revision: str | None = None, quantit
     """The bill of materials for an assembly at a build quantity: each line's quantities, references, chosen seller
     with the manufacturer part it sells, and cost, plus unit, NRE, and out-of-pocket totals. A line buys from its
     primary manufacturer part's cheapest seller, or an alternate's when the primary has none. Indented (default) keeps sub-assembly structure; flat
-    merges each part into one line across the whole tree."""
+    merges each part under the assembly into one line across the whole tree."""
     with tool_call(ctx, 'get_bom') as actor:
         part_revision = parts.revision_from_number(actor.organization, part_number, revision)
         return boms.bom_report(part_revision, quantity=max(1, quantity), flat=flat)
@@ -167,9 +167,10 @@ def create_part(ctx: Context, description: str, part_class_code: str | None = No
                 manufacturer_part_number: str | None = None, link: str | None = None) -> dict:
     """Create a part with its first Draft revision, saved immediately. Semi-intelligent organizations require
     part_class_code and auto-assign the number unless number_item is given; intelligent organizations require
-    number_item as the free-form part number. `properties` maps property codes (see get_organization) to values and
-    `property_units` maps codes to unit symbols. Giving a manufacturer and manufacturer_part_number also creates
-    the primary manufacturer part. Returns the new part."""
+    number_item as the free-form part number and refuse part_class_code, since they have no part classes.
+    `properties` maps property codes (see get_organization) to values and `property_units` maps codes to unit
+    symbols. Giving a manufacturer and manufacturer_part_number also creates the primary manufacturer part.
+    Returns the new part."""
     with tool_call(ctx, 'create_part') as actor:
         actor.require_write(BomPerms.CREATE_PART)
         part_revision = edits.create_part(

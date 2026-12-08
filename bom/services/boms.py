@@ -11,7 +11,8 @@ from bom.services.errors import ServiceError
 
 
 def bom_report(part_revision, quantity=1, flat=False):
-    """The indented or flattened BOM for a revision at a build quantity, with the same cost rollup the UI shows."""
+    """The indented or flattened BOM for a revision at a build quantity, with the same cost rollup the UI shows.
+    The flattened BOM lists only the lines under the assembly, not the assembly itself."""
     try:
         bom = part_revision.flat(top_level_quantity=quantity) if flat else part_revision.indented(top_level_quantity=quantity)
     except (RuntimeError, RecursionError):
@@ -19,6 +20,8 @@ def bom_report(part_revision, quantity=1, flat=False):
 
     items = []
     for item in bom.parts.values():
+        if flat and item.part_revision.id == part_revision.id:
+            continue
         manufacturer_part = item.manufacturer_part
         line = {
             'part_number': item.part.full_part_number(),
@@ -48,7 +51,7 @@ def bom_report(part_revision, quantity=1, flat=False):
         'unit_cost': str(bom.unit_cost.amount),
         'nre_cost': str(bom.nre_cost.amount),
         'out_of_pocket_cost': str(bom.out_of_pocket_cost.amount),
-        'items_missing_cost': bom.missing_item_costs,
+        'items_missing_cost': sum(1 for line in items if line['unit_cost'] is None and not line['do_not_load']),
         'items': items,
     }
 

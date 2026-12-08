@@ -600,11 +600,11 @@ class PartRevision(models.Model):
         ordering = ['part']
 
     def generate_synopsis(self, make_searchable=False):
-        def verbosify(val, units=None, pre=None, pre_whitespace=True, post=None, post_whitespace=True):
+        def verbosify(val, units=None, numeric=False, pre=None, pre_whitespace=True, post=None, post_whitespace=True):
             elaborated = ""
             if val is not None and val != '':
                 try:
-                    elaborated = strip_trailing_zeros(str(val))
+                    elaborated = strip_trailing_zeros(str(val)) if numeric else str(val)
                     if units is not None and units != '': elaborated += units
                     if pre is not None and pre != '':
                         elaborated = pre + (' ' if pre_whitespace else '') + elaborated
@@ -623,7 +623,8 @@ class PartRevision(models.Model):
             for prop in self.properties.all().select_related('property_definition', 'unit_definition'):
                 val = prop.value_raw
                 units = prop.unit_definition.symbol if prop.unit_definition else None
-                s += verbosify(val, units=units)
+                numeric = prop.property_definition.type == PART_REVISION_PROPERTY_TYPE_DECIMAL
+                s += verbosify(val, units=units, numeric=numeric)
 
         return s[:255]
 
