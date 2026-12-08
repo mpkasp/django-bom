@@ -31,6 +31,9 @@ class TestOrganizationInvites(TestCase):
         response = self.send_invite()
         self.assertContains(response, 'Invitation sent to bob@example.com')
         self.assertEqual(mail.outbox[-1].to, ['bob@example.com'])
+        html, mimetype = mail.outbox[-1].alternatives[0]
+        self.assertEqual(mimetype, 'text/html')
+        self.assertIn(f'href="http://testserver{self.invite_path()}"', html)
 
         self.client.force_login(self.invitee)
         response = self.client.get(self.invite_path())
@@ -268,6 +271,9 @@ class TestEmailConfirmation(TestCase):
         send_email_confirmation(request, self.user, self.user.email)
         self.assertEqual(mail.outbox[-1].subject, 'Confirm your email address')
         token = re.search(r'/email/confirm/([^/]+)/', mail.outbox[-1].body).group(1)
+        html, mimetype = mail.outbox[-1].alternatives[0]
+        self.assertEqual(mimetype, 'text/html')
+        self.assertIn(f'/email/confirm/{token}/', html)
 
         self.assertEqual(confirm_email(token).email, self.user.email)
         self.assertIsNotNone(self.user.bom_profile().email_verified_at)

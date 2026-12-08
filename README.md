@@ -138,6 +138,13 @@ stylesheet loaded after `bom/css/style.css`; no template or selector overrides a
 re-color. Patterns, tokens and the checklist for UI changes are in
 [docs/style-guide.md](docs/style-guide.md).
 
+## Emails
+
+django-bom sends organization invites and email-address confirmations through Django's email backend, from
+`DEFAULT_FROM_EMAIL`. Each email has a text and an HTML template in `bom/templates/bom/emails/`; the HTML ones
+extend `bom/emails/base-email.html`, a plain layout. Override any of them by putting a template at the same path
+earlier in your template search path. They render with the request, so your context processors apply.
+
 ## Importing and exporting
 Every export is a valid import: edit a CSV that BOM gave you and upload it on the **Import** page (`/import/`).
 Rows that match existing records update the fields they provide, blank cells leave values alone, and nothing is

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ subject }}{% endblock %}</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f4f4f5;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f5;">
+    <tr>
+        <td align="center" style="padding:24px 12px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                   style="max-width:600px; background-color:#ffffff; border:1px solid #e4e4e7; border-radius:8px;">
+                <tr>
+                    <td style="padding:32px 32px 16px 32px; font-family:-apple-system, 'Segoe UI', Roboto, Arial, sans-serif; font-size:16px; line-height:24px; color:#18181b;">
+                        {% block content %}{% endblock %}
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
