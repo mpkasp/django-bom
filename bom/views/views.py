@@ -2426,6 +2426,7 @@ class HelpAI(TemplateView):
         context = super().get_context_data(**kwargs)
         context['oauth_enabled'] = bool(settings.BOM_CONFIG.get('mcp_oauth_issuer_url'))
         context['mcp_url'] = mcp_url()
+        context['install_links'] = editor_install_links(context['mcp_url'])
         return context
 
 
@@ -2438,7 +2439,8 @@ def mcp_url():
 
 
 def editor_install_links(server_url):
-    """One-click install links in the formats Cursor and VS Code document for remote MCP servers."""
+    """One-click install links in the formats Grok Build (formerly Cursor, whose link format it kept) and VS Code
+    document for remote MCP servers."""
     cursor_config = base64.b64encode(dumps({'url': server_url}).encode()).decode()
     return {
         'cursor': f'cursor://anysphere.cursor-deeplink/mcp/install?name=indabom&config={quote(cursor_config)}',

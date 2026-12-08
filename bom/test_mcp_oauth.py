@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 from mcp.server.auth.settings import AuthSettings
 from starlette.testclient import TestClient
@@ -442,12 +443,19 @@ class ConnectQuickStartTest(OAuthMCPTestCase):
         response = self.settings_page(**self.OAUTH_CONFIG)
         self.assertContains(response, 'Add custom connector')
         self.assertContains(response, f'claude mcp add --transport http indabom {RESOURCE_URL}')
-        self.assertContains(response, 'Add to Cursor')
+        self.assertContains(response, 'Add to Grok Build')
         self.assertNotContains(response, 'No connected apps yet.')
 
         self.mcp(self.make_toolkit_token(self.make_application('Cursor'))).rpc('tools/list')
         response = self.settings_page(**self.OAUTH_CONFIG)
         self.assertContains(response, 'Connect another assistant')
+
+    def test_help_page_offers_one_click_installs_for_grok_build_and_vs_code(self):
+        with override_settings(BOM_CONFIG={**settings.BOM_CONFIG, **self.OAUTH_CONFIG}):
+            response = self.client.get(reverse('bom:help-ai'))
+        self.assertContains(response, 'Add to Grok Build')
+        self.assertContains(response, 'href="cursor://anysphere.cursor-deeplink/mcp/install?name=indabom')
+        self.assertContains(response, 'href="vscode:mcp/install?')
 
     def test_lists_connections_only_without_oauth(self):
         response = self.settings_page()
