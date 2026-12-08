@@ -1,4 +1,5 @@
 {% extends 'bom/bom-base.html' %}
+{% load bom_users %}
 
 {% block head-title %}{{ title }}{% endblock %}
 
@@ -10,7 +11,7 @@
                     <div class="card-content">
                         <span class="card-title">{% if invite %}Join {{ invite.organization.name }}{% else %}Invitation{% endif %}</span>
                         {% if invite %}
-                            <p>{% firstof invite.invited_by.get_full_name invite.invited_by.username "An admin" %}
+                            <p>{% firstof invite.invited_by|display_name "An admin" %}
                                 invited {{ invite.email }} to join <b>{{ invite.organization.name }}</b> as
                                 <b>{{ invite.role_display }}</b>.</p>
                         {% endif %}

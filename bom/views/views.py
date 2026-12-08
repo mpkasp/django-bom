@@ -400,6 +400,12 @@ def bom_settings(request, tab_anchor=None):
             else:
                 add_form_error_messages(request, user_form)
 
+        elif 'submit-resend-confirmation' in request.POST:
+            tab_anchor = USER_TAB
+            if user.email:
+                send_email_confirmation(request, user, user.email)
+                messages.info(request, f"We sent a confirmation link to {user.email}.")
+
         elif 'refresh-edit-user' in request.POST:
             tab_anchor = USER_TAB
             user_form = UserForm(instance=user)

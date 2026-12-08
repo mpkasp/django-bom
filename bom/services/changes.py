@@ -17,6 +17,7 @@ from bom.services import boms, parts
 from bom.services.diffs import revision_diff
 from bom.services.errors import ServiceError
 from bom.services.flags import change_orders_enabled
+from bom.utils import user_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -177,7 +178,7 @@ def release_approval_required(organization):
 
 def _require_release_permission(user, part_revision):
     if not user.has_perm(BomPerms.RELEASE_REVISION, part_revision):
-        raise ServiceError(f"{user.username} cannot release revisions in {part_revision.part.organization.name}.")
+        raise ServiceError(f"{user_display_name(user)} cannot release revisions in {part_revision.part.organization.name}.")
 
 
 def release_revision(part_revision, user, note='', cascade_parent_ids=(), override_approval=False, api_token=None,
@@ -304,7 +305,7 @@ def revise_revision(part_revision, user, api_token=None, agent_client=''):
     organization = part_revision.part.organization
     label = f"{part_revision.part.full_part_number()} rev {part_revision.revision}"
     if not user.has_perm(BomPerms.EDIT_PART, organization):
-        raise ServiceError(f"{user.username} cannot revise parts in {organization.name}.")
+        raise ServiceError(f"{user_display_name(user)} cannot revise parts in {organization.name}.")
     require_revisable(part_revision)
     with transaction.atomic():
         new_revision = parts.create_next_revision(part_revision)

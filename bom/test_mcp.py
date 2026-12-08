@@ -806,7 +806,7 @@ class MCPChangeOrderTest(MCPTestCase):
         submitted = self.submitted_order()
 
         draft = self.part.latest()
-        self.assertEqual((submitted['status'], submitted['author']), ('open', self.user.username))
+        self.assertEqual((submitted['status'], submitted['author']), ('open', self.user.email))
         self.assertEqual(self.configuration(draft), constants.CONFIGURATION_TYPE_IN_REVIEW)
         order = Change.objects.get(organization=self.organization, number=submitted['number'])
         self.assertEqual((order.api_token, order.rationale), (self.release_token, 'It did not reach'))
@@ -829,7 +829,7 @@ class MCPChangeOrderTest(MCPTestCase):
 
         self.assertIsNone(error, error)
         self.assertEqual((approved['status'], approved['resolved_by'], approved['resolved_via']),
-                         ('applied', 'reviewer', reviewer_token.name))
+                         ('applied', 'reviewer@example.com', reviewer_token.name))
         self.assertEqual(self.configuration(draft), constants.CONFIGURATION_TYPE_RELEASED)
         order.refresh_from_db()
         self.assertEqual(order.resolved_api_token, reviewer_token)
@@ -883,7 +883,7 @@ class MCPChangeOrderTest(MCPTestCase):
         rejected, error = self.mcp(reviewer_plaintext).call('reject_change_order', number=number, reason='Typo')
         self.assertIsNone(error, error)
         self.assertEqual((rejected['status'], rejected['rejection_reason'], rejected['resolved_by'],
-                          rejected['resolved_via']), ('rejected', 'Typo', 'reviewer', reviewer_token.name))
+                          rejected['resolved_via']), ('rejected', 'Typo', 'reviewer@example.com', reviewer_token.name))
         self.assertEqual(self.configuration(self.part.latest()), constants.CONFIGURATION_TYPE_DRAFT)
 
         _, error = self.client_as_author.call('update_part_revision', part_number=self.part_number,

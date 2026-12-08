@@ -15,6 +15,7 @@ from bom.services import boms, change_orders, changes, edits, parts, sourcing
 from bom.services.errors import RevisionRequired, ServiceError
 from bom.services.flags import change_orders_enabled
 from bom.services.search import latest_part_revisions, search_parts
+from bom.utils import user_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -331,7 +332,7 @@ def _timestamp(value):
 
 def _change_order_summary(change):
     return {
-        'number': change.number, 'title': change.title, 'status': change.status, 'author': change.author.username,
+        'number': change.number, 'title': change.title, 'status': change.status, 'author': user_display_name(change.author),
         'revisions': [_revision_label(link.part_revision)
                       for link in change.revisions.select_related('part_revision__part')],
         'created_at': _timestamp(change.created_at), 'url': changes.change_url(change),
@@ -364,7 +365,7 @@ def _approval(actor, change):
         return {'can_approve': False, 'message': 'This connection does not have the release level, so a person '
                                                  'approves it in IndaBOM.'}
     if not actor.user.has_perm(BomPerms.RELEASE_REVISION, actor.organization):
-        return {'can_approve': False, 'message': f"{actor.user.username} cannot release revisions in "
+        return {'can_approve': False, 'message': f"{user_display_name(actor.user)} cannot release revisions in "
                                                  f"{actor.organization.name}."}
     approval = change_orders.approval_status(change, actor.user)
     message = approval['message']
@@ -379,7 +380,7 @@ def _change_order_detail(actor, change):
         'rationale': change.rationale, 'rejection_reason': change.rejection_reason,
         'agent_client': change.agent_client,
         'submitted_at': _timestamp(change.submitted_at), 'resolved_at': _timestamp(change.resolved_at),
-        'resolved_by': change.resolved_by.username if change.resolved_by else None,
+        'resolved_by': user_display_name(change.resolved_by) if change.resolved_by else None,
         'resolved_via': change.resolved_api_token.name if change.resolved_api_token else None,
         'revisions': [
             dict(_revision_label(report['part_revision']),

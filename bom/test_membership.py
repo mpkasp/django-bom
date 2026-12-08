@@ -277,3 +277,39 @@ class TestEmailConfirmation(TestCase):
 
         self.assertEqual(confirm_email(token).email, self.user.email)
         self.assertIsNotNone(self.user.bom_profile().email_verified_at)
+
+
+class TestEmailFirstDisplay(TestCase):
+    def setUp(self):
+        self.user, self.organization = create_user_and_organization()
+        self.client.force_login(self.user)
+
+    def test_settings_offers_to_resend_confirmation(self):
+        response = self.client.get(reverse('bom:settings'))
+        self.assertContains(response, "Your email isn't confirmed yet.")
+        self.assertNotContains(response, 'Your username is')
+
+        response = self.client.post(reverse('bom:settings'), {'submit-resend-confirmation': '1'}, follow=True)
+        self.assertContains(response, f'We sent a confirmation link to {self.user.email}.')
+        self.assertEqual(mail.outbox[-1].to, [self.user.email])
+
+        token = re.search(r'/email/confirm/([^/]+)/', mail.outbox[-1].body).group(1)
+        self.client.get(reverse('bom:confirm-email', kwargs={'token': token}))
+        response = self.client.get(reverse('bom:settings'))
+        self.assertContains(response, 'Your email is confirmed.')
+
+    def test_members_are_shown_by_name_and_email_not_username(self):
+        member = User.objects.create_user('zz_member_handle', 'erin@example.com', 'pw', first_name='Erin',
+                                          last_name='Example')
+        profile = member.bom_profile(organization=self.organization)
+        profile.role = constants.ROLE_TYPE_VIEWER
+        profile.save()
+        response = self.client.get(reverse('bom:settings'))
+        self.assertContains(response, 'Erin Example')
+        self.assertNotContains(response, 'zz_member_handle')
+
+    def test_display_name_falls_back_to_email_then_username(self):
+        from .utils import user_display_name
+        self.assertEqual(user_display_name(User(username='h', email='e@example.com', first_name='Ann')), 'Ann')
+        self.assertEqual(user_display_name(User(username='h', email='e@example.com')), 'e@example.com')
+        self.assertEqual(user_display_name(User(username='h')), 'h')

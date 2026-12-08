@@ -58,7 +58,7 @@ from .models import (
     get_user_meta_model,
     get_organization_model,
 )
-from .utils import listify_string, parse_number, stringify_list
+from .utils import listify_string, parse_number, stringify_list, user_display_name
 from .validators import alphanumeric
 
 logger = logging.getLogger(__name__)
@@ -253,11 +253,10 @@ class BaseCSVForm(OrganizationFormMixin, forms.Form):
 
 class UserModelChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, user):
-        parts = [f"[{user.username}]"]
-        if user.first_name: parts.append(user.first_name)
-        if user.last_name: parts.append(user.last_name)
-        if user.email: parts.append(f", {user.email}")
-        return " ".join(parts)
+        full_name = user.get_full_name()
+        if full_name and user.email:
+            return f"{full_name} ({user.email})"
+        return user_display_name(user)
 
 
 class UserCreateForm(UserCreationForm):
