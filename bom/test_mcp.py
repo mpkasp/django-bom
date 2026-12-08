@@ -255,6 +255,40 @@ class MCPServerTest(MCPTestCase):
         _, error = self.mcp(self.write_plaintext).call('create_part', description='x', part_class_code='999')
         self.assertIn('number_class', error)
 
+    def test_synopsis_keeps_string_property_values_verbatim(self):
+        result, error = self.mcp(self.write_plaintext).call(
+            'create_part', description='Cap', part_class_code=str(self.parts[0].number_class.code),
+            properties={'sheen': '0402', 'voltage': '3.30'}, property_units={'voltage': 'V'})
+        self.assertIsNone(error, error)
+        self.assertIn('0402', result['synopsis'].split())
+        self.assertIn('3.3V', result['synopsis'].split())
+
+    def test_price_bom_lists_only_the_lines_under_the_assembly(self):
+        assembly = self.new_part('Board')
+        unpriced = self.new_part('Unpriced')
+        boms.add_subpart(self.organization, assembly, self.parts[0].full_part_number())
+        boms.add_subpart(self.organization, assembly, unpriced.part.full_part_number())
+
+        result, error = self.mcp(self.read_plaintext).call('price_bom', part_number=assembly.part.full_part_number(),
+                                                           quantity=10)
+        self.assertIsNone(error, error)
+        self.assertEqual([line['part_number'] for line in result['unpriced_items']], [unpriced.part.full_part_number()])
+        self.assertEqual(result['items_missing_cost'], 1)
+
+    def test_intelligent_organizations_refuse_a_part_class(self):
+        self.organization.number_scheme = constants.NUMBER_SCHEME_INTELLIGENT
+        self.organization.save()
+        client = self.mcp(self.write_plaintext)
+
+        _, error = client.call('create_part', description='Cap', number_item='CAP-1',
+                               part_class_code=str(self.parts[0].number_class.code))
+        self.assertIn('part_class_code', error)
+        self.assertFalse(Part.objects.filter(organization=self.organization, number_item='CAP-1').exists())
+
+        result, error = client.call('create_part', description='Cap', number_item='CAP-1')
+        self.assertIsNone(error, error)
+        self.assertEqual((result['part_number'], result['part_class']), ('CAP-1', None))
+
 
 class MCPExportBomCsvTest(MCPTestCase):
     def setUp(self):
