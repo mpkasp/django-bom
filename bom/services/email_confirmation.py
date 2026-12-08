@@ -20,7 +20,9 @@ def send_email_confirmation(request, user, email):
     opening the link also switches the account to it."""
     token = signing.dumps({'user': user.id, 'from': user.email, 'to': email}, salt=EMAIL_CONFIRMATION_SALT)
     is_change = email.lower() != user.email.lower()
+    subject = 'Confirm your new email address' if is_change else 'Confirm your email address'
     context = {
+        'subject': subject,
         'user': user,
         'email': email,
         'is_change': is_change,
@@ -28,10 +30,11 @@ def send_email_confirmation(request, user, email):
         'expires_in_days': EMAIL_CONFIRMATION_MAX_AGE.days,
     }
     send_mail(
-        subject='Confirm your new email address' if is_change else 'Confirm your email address',
-        message=render_to_string('bom/emails/email-confirmation.txt', context),
+        subject=subject,
+        message=render_to_string('bom/emails/email-confirmation.txt', context, request=request),
         from_email=None,
         recipient_list=[email],
+        html_message=render_to_string('bom/emails/email-confirmation.html', context, request=request),
     )
 
 

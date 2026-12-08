@@ -1,0 +1,30 @@
+{% extends "bom/emails/base-email.html" %}
+
+{% block content %}
+    <p style="margin:0 0 16px 0;">Hi {{ user.first_name|default:user.username }},</p>
+    <p style="margin:0 0 24px 0;">
+        {% if is_change %}
+            You asked to change your account's email address to <strong>{{ email }}</strong>.
+            Your email changes when you open this link.
+        {% else %}
+            Please confirm that <strong>{{ email }}</strong> is your email address.
+        {% endif %}
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+            <td bgcolor="#18181b" style="border-radius:6px;">
+                <a href="{{ confirm_url }}" target="_blank"
+                   style="display:inline-block; padding:12px 24px; color:#ffffff; text-decoration:none; font-weight:600;">
+                    {% if is_change %}Confirm your new email{% else %}Confirm your email{% endif %}
+                </a>
+            </td>
+        </tr>
+    </table>
+    <p style="margin:24px 0 16px 0; font-size:14px; line-height:20px; color:#71717a;">
+        If the button doesn't work, copy and paste this link into your browser:<br>
+        <a href="{{ confirm_url }}" style="color:#71717a; word-break:break-all;">{{ confirm_url }}</a>
+    </p>
+    <p style="margin:0 0 16px 0; font-size:14px; line-height:20px; color:#71717a;">
+        The link works for {{ expires_in_days }} days. If you didn't ask for this, you can ignore this email.
+    </p>
+{% endblock %}

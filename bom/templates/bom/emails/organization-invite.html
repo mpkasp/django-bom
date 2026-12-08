@@ -1,0 +1,26 @@
+{% extends "bom/emails/base-email.html" %}
+
+{% block content %}
+    <p style="margin:0 0 24px 0;">
+        {{ invited_by.get_full_name|default:invited_by.username }} invited you to join
+        <strong>{{ organization.name }}</strong> as {{ role_display }}.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+            <td bgcolor="#18181b" style="border-radius:6px;">
+                <a href="{{ accept_url }}" target="_blank"
+                   style="display:inline-block; padding:12px 24px; color:#ffffff; text-decoration:none; font-weight:600;">
+                    Accept the invitation
+                </a>
+            </td>
+        </tr>
+    </table>
+    <p style="margin:24px 0 16px 0; font-size:14px; line-height:20px; color:#71717a;">
+        If the button doesn't work, copy and paste this link into your browser:<br>
+        <a href="{{ accept_url }}" style="color:#71717a; word-break:break-all;">{{ accept_url }}</a>
+    </p>
+    <p style="margin:0 0 16px 0; font-size:14px; line-height:20px; color:#71717a;">
+        No account yet? Open the link and create one with this email address.
+        The link works for {{ expires_in_days }} days.
+    </p>
+{% endblock %}

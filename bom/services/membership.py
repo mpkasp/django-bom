@@ -57,7 +57,9 @@ def send_organization_invite(request, organization, email, role):
     token = signing.dumps(
         {'organization': organization.id, 'email': email, 'role': role, 'invited_by': request.user.id},
         salt=INVITE_SALT)
+    subject = f"You're invited to join {organization.name}"
     context = {
+        'subject': subject,
         'organization': organization,
         'invited_by': request.user,
         'role_display': dict(ROLE_TYPES).get(role, role),
@@ -65,10 +67,11 @@ def send_organization_invite(request, organization, email, role):
         'expires_in_days': INVITE_MAX_AGE.days,
     }
     send_mail(
-        subject=f"You're invited to join {organization.name}",
-        message=render_to_string('bom/emails/organization-invite.txt', context),
+        subject=subject,
+        message=render_to_string('bom/emails/organization-invite.txt', context, request=request),
         from_email=None,
         recipient_list=[email],
+        html_message=render_to_string('bom/emails/organization-invite.html', context, request=request),
     )
 
 
