@@ -27,26 +27,31 @@ def _granted_scopes(response):
     return (response or {}).get('scope', '').split()
 
 
-def has_drive_scope(user):
-    """True if the user's Google connection was granted the Drive scope.
+def _drive_connection(user):
+    """The user's Google connection that was granted the Drive scope, or None.
 
     A user can be signed in with Google for identity only (host login) without ever
-    granting Drive access, so existence of a ``UserSocialAuth`` is not enough.
+    granting Drive access, so existence of a ``UserSocialAuth`` is not enough. A user can
+    also link more than one Google account; the most recently used Drive grant wins.
     """
-    if not user or not user.is_authenticated:
-        return False
-    social = UserSocialAuth.objects.filter(user=user, provider='google-oauth2').first()
-    if social is None:
-        return False
+    connections = UserSocialAuth.objects.filter(user=user, provider='google-oauth2').order_by('-modified')
     # Fail closed when scopes aren't tracked (connection predates scope tracking, or is
     # identity-only): assuming Drive was granted lets those users past the gate and into a
     # hard 403 at the Drive API. Better to prompt a one-time reconnect via the ?drive=1 link.
-    return GOOGLE_DRIVE_SCOPE in (social.extra_data.get('scopes') or [])
+    return next((c for c in connections if GOOGLE_DRIVE_SCOPE in (c.extra_data.get('scopes') or [])), None)
+
+
+def has_drive_scope(user):
+    if not user or not user.is_authenticated:
+        return False
+    return _drive_connection(user) is not None
 
 
 # Helpers
 def get_service(user):
-    social = user.social_auth.get(provider='google-oauth2')
+    social = _drive_connection(user)
+    if social is None:
+        raise AuthException('google-oauth2', 'Google Drive access was not granted.')
     ls = load_strategy()
     access_token = social.get_access_token(ls)
     credentials = Credentials(access_token)
@@ -106,13 +111,11 @@ def get_files_list(user, part):
 
 
 # Social Auth Pipeline
-def store_drive_scope(backend, user, response, *args, **kwargs):
+def store_drive_scope(backend, user, response, *args, social=None, **kwargs):
     """Pipeline step: persist the granted scopes so ``has_drive_scope`` can tell an
     identity-only login apart from a grant that actually includes Drive access."""
-    if backend.name == 'google-oauth2':
-        social = user.social_auth.filter(provider='google-oauth2').first()
-        if social is not None:
-            social.set_extra_data({'scopes': _granted_scopes(response)})
+    if backend.name == 'google-oauth2' and social is not None:
+        social.set_extra_data({'scopes': _granted_scopes(response)})
 
 
 def initialize_parent(backend, user, response, *args, **kwargs):
