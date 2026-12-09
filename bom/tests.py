@@ -3129,9 +3129,9 @@ class TestGoogleDriveScope(TestCase):
     def setUp(self):
         self.user, self.organization = create_user_and_organization()
 
-    def _connect(self, extra_data):
+    def _connect(self, extra_data, uid='kasper@x.com'):
         from social_django.models import UserSocialAuth
-        return UserSocialAuth.objects.create(user=self.user, provider='google-oauth2', uid='kasper@x.com', extra_data=extra_data)
+        return UserSocialAuth.objects.create(user=self.user, provider='google-oauth2', uid=uid, extra_data=extra_data)
 
     def test_no_connection_has_no_drive_scope(self):
         from bom.third_party_apis.google_drive import has_drive_scope
@@ -3157,10 +3157,40 @@ class TestGoogleDriveScope(TestCase):
 
     def test_store_drive_scope_persists_granted_scopes(self):
         from bom.third_party_apis.google_drive import has_drive_scope, store_drive_scope
-        self._connect({'access_token': 'x'})
+        social = self._connect({'access_token': 'x'})
         backend = type('B', (), {'name': 'google-oauth2'})()
-        store_drive_scope(backend, self.user, {'scope': f'email profile {self.DRIVE_SCOPE}'})
+        store_drive_scope(backend, self.user, {'scope': f'email profile {self.DRIVE_SCOPE}'}, social=social)
         self.assertTrue(has_drive_scope(self.user))
+
+    def test_store_drive_scope_updates_only_the_signed_in_account(self):
+        from bom.third_party_apis.google_drive import store_drive_scope
+        other = self._connect({'scopes': [self.DRIVE_SCOPE]}, uid='other@x.com')
+        social = self._connect({'access_token': 'x'})
+        backend = type('B', (), {'name': 'google-oauth2'})()
+        store_drive_scope(backend, self.user, {'scope': 'email profile'}, social=social)
+        other.refresh_from_db()
+        social.refresh_from_db()
+        self.assertEqual(other.extra_data['scopes'], [self.DRIVE_SCOPE])
+        self.assertEqual(social.extra_data['scopes'], ['email', 'profile'])
+
+    def test_drive_scope_found_among_several_google_accounts(self):
+        from bom.third_party_apis.google_drive import has_drive_scope
+        self._connect({'scopes': [self.DRIVE_SCOPE]}, uid='drive@x.com')
+        self._connect({'scopes': ['email', 'profile']}, uid='identity@x.com')
+        self.assertTrue(has_drive_scope(self.user))
+
+    def test_get_service_uses_latest_drive_account(self):
+        from social_django.models import UserSocialAuth
+        from bom.third_party_apis import google_drive
+        self._connect({'scopes': [self.DRIVE_SCOPE], 'access_token': 'older'}, uid='older@x.com')
+        self._connect({'scopes': [self.DRIVE_SCOPE], 'access_token': 'newer'}, uid='newer@x.com')
+        self._connect({'scopes': ['email'], 'access_token': 'identity'}, uid='identity@x.com')
+        with patch.object(UserSocialAuth, 'get_access_token', autospec=True,
+                          side_effect=lambda social, strategy: social.extra_data['access_token']), \
+                patch.object(google_drive, 'Credentials') as mock_credentials, \
+                patch.object(google_drive, 'build'):
+            google_drive.get_service(self.user)
+        mock_credentials.assert_called_once_with('newer')
 
     def test_initialize_parent_skips_without_drive_scope(self):
         from bom.third_party_apis import google_drive

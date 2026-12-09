@@ -19,7 +19,6 @@ from djmoney.contrib.exchange.exceptions import MissingRate
 from djmoney.contrib.exchange.models import convert_money
 from djmoney.models.fields import CURRENCY_CHOICES, CurrencyField, MoneyField
 from math import ceil
-from social_django.models import UserSocialAuth
 
 from .base_classes import AsDictModel
 from .constants import *
@@ -224,13 +223,6 @@ class AbstractUserMeta(models.Model):
             self.role = 'A'
             self.save()
         return self.organization
-
-    def google_authenticated(self) -> bool:
-        try:
-            self.user.social_auth.get(provider='google-oauth2')
-            return True
-        except UserSocialAuth.DoesNotExist:
-            return False
 
     def is_organization_owner(self) -> bool:
         return self.organization.owner == self.user if self.organization else False

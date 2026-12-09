@@ -336,7 +336,7 @@ wheels = [
 
 [[package]]
 name = "django-bom"
-version = "1.389"
+version = "1.390"
 source = { editable = "." }
 dependencies = [
     { name = "asgiref" },
