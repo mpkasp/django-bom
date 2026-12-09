@@ -21,6 +21,18 @@ jobs:
         with:
           python-version: '3.12'
 
+      # update-indabom waits for the tag's version, so a tag on a commit with a
+      # different pyproject version would publish one version and wait for another.
+      - name: Check release tag matches pyproject version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          PROJECT_VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "${TAG#v}" != "$PROJECT_VERSION" ]; then
+            echo "::error::Release $TAG is on a commit whose pyproject.toml says $PROJECT_VERSION. Delete this release and tag v$PROJECT_VERSION instead."
+            exit 1
+          fi
+
       - name: Build Package
         run: |
           uv build
