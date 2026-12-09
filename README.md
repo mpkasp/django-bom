@@ -145,6 +145,9 @@ django-bom sends organization invites and email-address confirmations through Dj
 extend `bom/emails/base-email.html`, a plain layout. Override any of them by putting a template at the same path
 earlier in your template search path. They render with the request, so your context processors apply.
 
+Each account can send 20 of these an hour, counted in Django's default cache. Use a cache that your processes
+share, such as the database cache, or each process counts on its own.
+
 ## Importing and exporting
 Every export is a valid import: edit a CSV that BOM gave you and upload it on the **Import** page (`/import/`).
 Rows that match existing records update the fields they provide, blank cells leave values alone, and nothing is

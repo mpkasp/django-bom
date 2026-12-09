@@ -6,6 +6,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from bom.models import User
+from bom.services.email_limits import count_email_sent_by
 
 EMAIL_CONFIRMATION_SALT = 'bom.email-confirmation'
 EMAIL_CONFIRMATION_MAX_AGE = timedelta(days=7)
@@ -18,6 +19,7 @@ class InvalidEmailConfirmation(Exception):
 def send_email_confirmation(request, user, email):
     """Email a link that marks `email` as verified for `user`. When `email` isn't the account's current address,
     opening the link also switches the account to it."""
+    count_email_sent_by(user)
     token = signing.dumps({'user': user.id, 'from': user.email, 'to': email}, salt=EMAIL_CONFIRMATION_SALT)
     is_change = email.lower() != user.email.lower()
     subject = 'Confirm your new email address' if is_change else 'Confirm your email address'
