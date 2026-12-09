@@ -99,6 +99,7 @@ from bom.services.changes import (log_event, newer_draft_revision, part_history,
                                   revise_revision)
 from bom.services.diffs import revision_diff
 from bom.services.email_confirmation import InvalidEmailConfirmation, confirm_email, send_email_confirmation
+from bom.services.email_limits import EmailLimitReached
 from bom.services.errors import ServiceError
 from bom.services.flags import change_orders_enabled
 from bom.services.imports import IMPORT_FORMS, IMPORT_LABELS, IMPORT_TYPE_NAMES, detect_import_kind, read_csv_header_names, run_import
@@ -394,17 +395,23 @@ def bom_settings(request, tab_anchor=None):
             if user_form.is_valid():
                 user = user_form.save()
                 if user_form.pending_email:
-                    send_email_confirmation(request, user, user_form.pending_email)
-                    messages.info(request, f"We sent a confirmation link to {user_form.pending_email}. "
-                                           f"Your email changes to it when you open the link.")
+                    try:
+                        send_email_confirmation(request, user, user_form.pending_email)
+                        messages.info(request, f"We sent a confirmation link to {user_form.pending_email}. "
+                                               f"Your email changes to it when you open the link.")
+                    except EmailLimitReached as e:
+                        messages.error(request, str(e))
             else:
                 add_form_error_messages(request, user_form)
 
         elif 'submit-resend-confirmation' in request.POST:
             tab_anchor = USER_TAB
             if user.email:
-                send_email_confirmation(request, user, user.email)
-                messages.info(request, f"We sent a confirmation link to {user.email}.")
+                try:
+                    send_email_confirmation(request, user, user.email)
+                    messages.info(request, f"We sent a confirmation link to {user.email}.")
+                except EmailLimitReached as e:
+                    messages.error(request, str(e))
 
         elif 'refresh-edit-user' in request.POST:
             tab_anchor = USER_TAB
@@ -422,8 +429,11 @@ def bom_settings(request, tab_anchor=None):
                 if seat_error:
                     messages.error(request, seat_error)
                 else:
-                    send_organization_invite(request, organization, email, role)
-                    messages.info(request, f"Invitation sent to {email}.")
+                    try:
+                        send_organization_invite(request, organization, email, role)
+                        messages.info(request, f"Invitation sent to {email}.")
+                    except EmailLimitReached as e:
+                        messages.error(request, str(e))
             else:
                 add_form_error_messages(request, invite_form)
 

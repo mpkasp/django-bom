@@ -4,12 +4,14 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core import mail
+from django.core.cache import cache
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from . import constants
 from .helpers import create_a_fake_organization, create_user_and_organization
 from .services.email_confirmation import confirm_email, send_email_confirmation
+from .services.email_limits import EMAILS_PER_USER_PER_HOUR, EmailLimitReached, count_email_sent_by
 
 
 class TestOrganizationInvites(TestCase):
@@ -313,3 +315,34 @@ class TestEmailFirstDisplay(TestCase):
         self.assertEqual(user_display_name(User(username='h', email='e@example.com', first_name='Ann')), 'Ann')
         self.assertEqual(user_display_name(User(username='h', email='e@example.com')), 'e@example.com')
         self.assertEqual(user_display_name(User(username='h')), 'h')
+
+
+class TestEmailLimit(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.user, self.organization = create_user_and_organization()
+        self.organization.subscription_quantity = 3
+        self.organization.save()
+        self.client.force_login(self.user)
+
+    def test_settings_stops_sending_after_the_hourly_limit(self):
+        for _ in range(EMAILS_PER_USER_PER_HOUR):
+            self.client.post(reverse('bom:settings'), {'submit-resend-confirmation': '1'})
+        self.assertEqual(len(mail.outbox), EMAILS_PER_USER_PER_HOUR)
+
+        response = self.client.post(reverse('bom:settings'), {'submit-resend-confirmation': '1'}, follow=True)
+        self.assertContains(response, "You've sent too many emails in the last hour.")
+        response = self.client.post(reverse('bom:settings'), {
+            'submit-invite-member': '1', 'email': 'new@example.com', 'role': constants.ROLE_TYPE_EDITOR}, follow=True)
+        self.assertContains(response, "You've sent too many emails in the last hour.")
+        self.assertNotContains(response, 'Invitation sent')
+        self.assertEqual(len(mail.outbox), EMAILS_PER_USER_PER_HOUR)
+
+    def test_limit_is_per_account(self):
+        other_user = User.objects.create_user('other', 'other@example.com', 'pw')
+        for _ in range(EMAILS_PER_USER_PER_HOUR):
+            count_email_sent_by(self.user)
+        with self.assertRaises(EmailLimitReached):
+            count_email_sent_by(self.user)
+        count_email_sent_by(other_user)

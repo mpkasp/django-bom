@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from bom.constants import ROLE_TYPE_VIEWER, ROLE_TYPES, SUBSCRIPTION_TYPE_PRO
 from bom.models import User, get_organization_model, get_user_meta_model
+from bom.services.email_limits import count_email_sent_by
 
 Organization = get_organization_model()
 UserMeta = get_user_meta_model()
@@ -54,6 +55,7 @@ def member_seat_error(organization, role):
 
 
 def send_organization_invite(request, organization, email, role):
+    count_email_sent_by(request.user)
     token = signing.dumps(
         {'organization': organization.id, 'email': email, 'role': role, 'invited_by': request.user.id},
         salt=INVITE_SALT)
