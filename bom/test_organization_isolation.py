@@ -11,8 +11,8 @@ from django.urls import reverse
 from PIL import Image
 
 from bom import constants
-from bom.helpers import (create_a_fake_organization, create_some_fake_part_revision_property_definitions,
-                         create_some_fake_parts, create_some_fake_quantities_of_measure, create_user_and_organization)
+from bom.helpers import (create_a_fake_organization, create_some_fake_parts, create_some_fake_quantities_of_measure,
+                         create_user_and_organization)
 from bom.models import (AssemblySubparts, Change, Manufacturer, ManufacturerPart, Part, PartClass, PartRevision,
                         PartRevisionPropertyDefinition, QuantityOfMeasure, Seller, SellerPart, Subpart)
 
@@ -37,7 +37,6 @@ class OrganizationIsolationTestCase(TestCase):
     def setUp(self):
         _, self.other_organization = create_user_and_organization()
         create_some_fake_parts(self.other_organization)
-        create_some_fake_part_revision_property_definitions(self.other_organization)
         self.other_revision = editable_assembly(self.other_organization)
         self.other_part = self.other_revision.part
         self.other_subpart = self.other_revision.assembly.subparts.first()
@@ -84,6 +83,7 @@ class OtherOrganizationTest(OrganizationIsolationTestCase):
                 ('bom:part-image-delete', part),
                 ('bom:part-revision-delete', revision),
                 ('bom:part-revision-draft', revision),
+                ('bom:part-revision-obsolete', revision),
                 ('bom:part-remove-subpart', subpart),
                 ('bom:part-remove-all-subparts', revision),
                 ('bom:manufacturer-delete', {'manufacturer_id': self.other_manufacturer_part.manufacturer_id}),
@@ -128,10 +128,46 @@ class OtherOrganizationTest(OrganizationIsolationTestCase):
         self.assertNotFoundAndUnchanged('bom:part-edit-subpart', kwargs, {
             'part_revision': self.other_subpart.part_revision_id, 'count': 999})
 
-    def test_a_new_revision_does_not_roll_into_an_assembly_of_another_organization(self):
+    def own_leaf_used_by_the_other_organization(self):
         leaf_revision = self.own_revision.assembly.subparts.first().part_revision
         self.other_subpart.part_revision = leaf_revision
         self.other_subpart.save()
+        return leaf_revision
+
+    def test_where_used_does_not_show_an_assembly_of_another_organization(self):
+        leaf_revision = self.own_leaf_used_by_the_other_organization()
+
+        for where_used in (leaf_revision.where_used(), leaf_revision.part.where_used()):
+            self.assertIn(self.own_revision, where_used)
+            self.assertNotIn(self.other_revision, where_used)
+        for report in (leaf_revision.where_used_recursive(), leaf_revision.part.where_used_recursive()):
+            self.assertEqual({item.part.organization for item in report.items.values()}, {self.organization})
+
+    def test_a_release_does_not_change_an_assembly_of_another_organization(self):
+        leaf_revision = self.own_leaf_used_by_the_other_organization()
+        PartRevision.objects.filter(pk=leaf_revision.pk).update(configuration=constants.CONFIGURATION_TYPE_RELEASED)
+        kwargs = self.revision_kwargs(leaf_revision.part, leaf_revision)
+        self.client.post(reverse('bom:part-revision-revise', kwargs=kwargs))
+        draft = leaf_revision.part.latest()
+        release_url = reverse('bom:part-revision-release', kwargs=self.revision_kwargs(leaf_revision.part, draft))
+
+        PartRevision.objects.filter(pk=self.other_revision.pk).update(
+            configuration=constants.CONFIGURATION_TYPE_RELEASED)
+        self.client.post(release_url, {'cascade_parent_id': self.other_revision.id})
+        self.assertEqual(self.other_part.revisions().count(), 1)
+
+        PartRevision.objects.filter(pk=self.other_revision.pk).update(configuration=constants.CONFIGURATION_TYPE_DRAFT)
+        self.client.post(release_url)
+        self.assertEqual(self.own_revision.assembly.subparts.first().part_revision, draft)
+        self.other_subpart.refresh_from_db()
+        self.assertEqual(self.other_subpart.part_revision, leaf_revision)
+
+    def test_the_part_list_filter_does_not_find_a_part_class_of_another_organization(self):
+        PartClass.objects.filter(pk=self.other_part.number_class_id).update(name='Confidential')
+        self.assertNotContains(self.client.get(reverse('bom:home'), {'part_class': 'confid'}), 'Confidential')
+
+    def test_a_new_revision_does_not_roll_into_an_assembly_of_another_organization(self):
+        leaf_revision = self.own_leaf_used_by_the_other_organization()
 
         response = self.client.post(reverse('bom:part-revision-new', kwargs={'part_id': leaf_revision.part_id}), {
             'description': 'Next', 'revision': '99', 'configuration': 'D',
@@ -216,7 +252,8 @@ class PostOnlyTest(OrganizationIsolationTestCase):
         revision = self.revision_kwargs(self.own_part, self.own_revision)
         seller_part = SellerPart.objects.filter(manufacturer_part__part__organization=self.organization).first()
         manufacturer_part = seller_part.manufacturer_part
-        property_definition = create_some_fake_part_revision_property_definitions(self.organization)[0]
+        property_definition = PartRevisionPropertyDefinition.objects.create(
+            name='Own', code='own', type=constants.PART_REVISION_PROPERTY_TYPE_STRING, organization=self.organization)
         _, _, quantity_of_measure = create_some_fake_quantities_of_measure(self.organization)
         before = stored_rows()
 

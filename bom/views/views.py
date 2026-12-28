@@ -2336,7 +2336,9 @@ def part_revision_draft(request, part_id, part_revision_id):
 @bom_permission_required(BomPerms.OBSOLETE_REVISION)
 @require_POST
 def part_revision_obsolete(request, part_id, part_revision_id):
-    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part_id=part_id)
+    organization = request.user.bom_profile().organization
+    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part_id=part_id,
+                                      part__organization=organization)
 
     if not request.user.has_perm(BomPerms.OBSOLETE_REVISION, part_revision):
         messages.error(request, 'Part is immutable. You do not have permission to perform this action.')
