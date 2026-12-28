@@ -200,7 +200,9 @@ def home(request):
     elif request.method == 'POST':
         if 'actions' in request.POST and 'part-action' in request.POST:
             action = request.POST.get('part-action')
-            if action == 'Delete':
+            if action == 'Delete' and not request.user.has_perm(BomPerms.DELETE_PART, organization):
+                messages.error(request, "You are not allowed to delete parts, contact your organization admin.")
+            elif action == 'Delete':
                 part_ids = [part_id for part_id in request.POST.getlist('actions') if part_id.isdigit()]
                 for part_id in part_ids:
                     try:
@@ -376,6 +378,9 @@ def bom_settings(request, tab_anchor=None):
     seats_available = max(organization.subscription_quantity - paid_user_count, 0)
     is_pro = organization.subscription == constants.SUBSCRIPTION_TYPE_PRO
     user_can_manage_members = request.user.has_perm('bom.manage_members', organization)
+    user_can_manage_schema = request.user.has_perm(BomPerms.MANAGE_SCHEMA, organization)
+    schema_actions = {'submit-number-item-len', 'submit-part-class-create', 'submit-part-class-upload',
+                      'change-number-scheme'}
     google_authentication = UserSocialAuth.objects.filter(user=user).first()
 
     organization_parts_count = Part.objects.filter(organization=organization).count()
@@ -464,6 +469,11 @@ def bom_settings(request, tab_anchor=None):
             has_free_viewer_capacity = viewer_count < free_viewer_seats
             has_member_capacity = has_paid_capacity or has_free_viewer_capacity
             seats_available = max(organization.subscription_quantity - paid_user_count, 0)
+
+        elif 'submit-edit-organization' in request.POST and not user_can_manage_members:
+            tab_anchor = ORGANIZATION_TAB
+            messages.error(request, "You are not allowed to edit the organization, contact your organization admin.")
+
         elif 'submit-edit-organization' in request.POST:
             tab_anchor = ORGANIZATION_TAB
             organization_form = OrganizationFormEditSettings(request.POST, instance=organization, user=user)
@@ -567,6 +577,10 @@ def bom_settings(request, tab_anchor=None):
                     messages.info(request, "Release approval saved.")
                 else:
                     add_form_error_messages(request, change_settings_form)
+
+        elif schema_actions & request.POST.keys() and not user_can_manage_schema:
+            tab_anchor = INDABOM_TAB
+            messages.error(request, "You are not allowed to manage part classes or part numbers, contact your organization admin.")
 
         elif 'submit-number-item-len' in request.POST:
             tab_anchor = INDABOM_TAB

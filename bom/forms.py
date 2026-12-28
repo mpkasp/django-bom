@@ -389,6 +389,8 @@ class OrganizationForm(OrganizationBaseForm):
             self.fields['owner'] = UserModelChoiceField(
                 queryset=user_qs, label='Owner', initial=self.instance.owner, required=True
             )
+        else:
+            self.fields.pop('owner', None)
 
 
 class OrganizationFormEditSettings(OrganizationForm):

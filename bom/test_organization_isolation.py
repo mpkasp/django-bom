@@ -13,11 +13,12 @@ from PIL import Image
 from bom import constants
 from bom.helpers import (create_a_fake_organization, create_some_fake_parts, create_some_fake_quantities_of_measure,
                          create_user_and_organization)
-from bom.models import (AssemblySubparts, Change, Manufacturer, ManufacturerPart, Part, PartClass, PartRevision,
-                        PartRevisionPropertyDefinition, QuantityOfMeasure, Seller, SellerPart, Subpart)
+from bom.models import (AssemblySubparts, Change, Manufacturer, ManufacturerPart, Organization, Part, PartClass,
+                        PartRevision, PartRevisionPropertyDefinition, QuantityOfMeasure, Seller, SellerPart, Subpart,
+                        UserMeta)
 
-TRACKED_MODELS = (AssemblySubparts, Change, Manufacturer, ManufacturerPart, Part, PartClass, PartRevision,
-                  PartRevisionPropertyDefinition, QuantityOfMeasure, Seller, SellerPart, Subpart)
+TRACKED_MODELS = (AssemblySubparts, Change, Manufacturer, ManufacturerPart, Organization, Part, PartClass, PartRevision,
+                  PartRevisionPropertyDefinition, QuantityOfMeasure, Seller, SellerPart, Subpart, UserMeta)
 
 
 def stored_rows():

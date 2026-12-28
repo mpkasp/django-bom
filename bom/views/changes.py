@@ -128,7 +128,7 @@ def change_review(request, organization, number):
         'resolved_verb': 'Approved' if is_applied and cards else RESOLVED_VERBS.get(
             change.status, change.get_status_display()),
         'is_applied': is_applied, 'is_editable': is_editable,
-        'can_submit': is_editable and is_author and bool(cards),
+        'can_submit': is_editable and is_author and can_review and bool(cards),
         'can_remove': is_editable and can_review,
         'approval': approval,
         'can_apply': bool(approval and approval['can_apply']),
