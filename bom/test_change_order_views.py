@@ -383,7 +383,7 @@ class ChangeOrderGuardTest(ChangeOrderViewTestCase):
         self.assertNotContains(self.client.get(self.revision_url('part-info-history', draft)), 'Send to review')
 
         change_orders.submit(change, self.user)
-        response = self.client.get(self.revision_url('part-revision-draft', draft), follow=True)
+        response = self.client.post(self.revision_url('part-revision-draft', draft), follow=True)
         self.assertContains(response, f'under review in change order #{change.number}')
         self.assertEqual(self.configuration(draft), constants.CONFIGURATION_TYPE_IN_REVIEW)
 

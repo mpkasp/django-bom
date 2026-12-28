@@ -300,7 +300,7 @@ class TestBOM(TransactionTestCase):
         self.assertEqual(response.status_code, 200)
 
         response = self.client.post(
-            reverse('bom:part-manage-bom', kwargs={'part_id': p2.id, 'part_revision_id': p1.latest().id, }))
+            reverse('bom:part-manage-bom', kwargs={'part_id': p2.id, 'part_revision_id': p2.latest().id, }))
         self.assertEqual(response.status_code, 200)
 
         response = self.client.post(
@@ -1474,7 +1474,7 @@ class TestBOM(TransactionTestCase):
         # Removing the picture clears the field and deletes the file from storage.
         image_storage = created_part.image.storage
         image_name = created_part.image.name
-        response = self.client.get(reverse('bom:part-image-delete', kwargs={'part_id': created_part.id}))
+        response = self.client.post(reverse('bom:part-image-delete', kwargs={'part_id': created_part.id}))
         self.assertEqual(response.status_code, 302)
         created_part.refresh_from_db()
         self.assertFalse(created_part.image)
@@ -1518,7 +1518,7 @@ class TestBOM(TransactionTestCase):
 
         # Remove
         second_name = p1.image.name
-        response = self.client.get(reverse('bom:part-image-delete', kwargs={'part_id': p1.id}))
+        response = self.client.post(reverse('bom:part-image-delete', kwargs={'part_id': p1.id}))
         self.assertEqual(response.status_code, 302)
         p1.refresh_from_db()
         self.assertFalse(p1.image)
@@ -1692,12 +1692,13 @@ class TestBOM(TransactionTestCase):
 
     def test_remove_subpart(self):
         (p1, p2, p3, p4) = create_some_fake_parts(organization=self.organization)
-        s1 = create_a_fake_subpart(p1.latest(), count=10)
+        subpart = p3.latest().assembly.subparts.first()
 
         response = self.client.post(
             reverse('bom:part-remove-subpart',
-                    kwargs={'part_id': p1.id, 'subpart_id': s1.id, 'part_revision_id': p1.latest().id, }))
+                    kwargs={'part_id': p3.id, 'subpart_id': subpart.id, 'part_revision_id': p3.latest().id, }))
         self.assertEqual(response.status_code, 302)
+        self.assertFalse(p3.latest().assembly.subparts.filter(id=subpart.id).exists())
 
     def test_remove_all_subparts(self):
         (p1, p2, p3, p4) = create_some_fake_parts(organization=self.organization)
@@ -2327,7 +2328,7 @@ class TestBOM(TransactionTestCase):
 
     def test_part_revision_draft(self):
         (p1, p2, p3, p4) = create_some_fake_parts(organization=self.organization)
-        response = self.client.get(
+        response = self.client.post(
             reverse('bom:part-revision-draft', kwargs={'part_id': p1.id, 'part_revision_id': p1.latest().id}))
 
         self.assertEqual(response.status_code, 302)

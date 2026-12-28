@@ -126,7 +126,7 @@
                         <li><a href="{% url 'bom:manufacturer-part-edit' manufacturer_part_id=manufacturer_part.id %}"><i
                                 class="material-icons">edit</i>edit</a></li>
                         <li class="divider" tabindex="-1"></li>
-                        <li><a class="text-error"
+                        <li><a data-post class="text-error"
                                href="{% url 'bom:manufacturer-part-delete' manufacturer_part_id=manufacturer_part.id %}"
                                onclick="return confirm('Are you sure you want to delete {{ manufacturer_part.manufacturer_part_number|escapejs }}?\n\nIts vendor parts will also be permanently deleted.')"><i
                                 class="material-icons text-error">delete_forever</i>delete</a></li>
@@ -181,7 +181,7 @@
                         <td class="text-normal">{% if seller_part.ncnr %}Yes{% else %}No{% endif %}</td>
                         <td class="text-normal">{% if perms.bom.manage_sourcing %}
                             <a class="btn-flat btn-small green-text text-darken-2" href="{% url 'bom:seller-part-edit' seller_part_id=seller_part.id %}">Edit</a>
-                            <a class="btn-flat btn-small text-error" href="{% url 'bom:seller-part-delete' seller_part_id=seller_part.id %}" onclick="return confirm('Are you sure you want to delete this vendor part?')">Delete</a>
+                            <a data-post class="btn-flat btn-small text-error" href="{% url 'bom:seller-part-delete' seller_part_id=seller_part.id %}" onclick="return confirm('Are you sure you want to delete this vendor part?')">Delete</a>
                         {% endif %}</td>
                     </tr>
                 {% empty %}

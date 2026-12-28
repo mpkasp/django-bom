@@ -194,7 +194,7 @@ def get_or_create_and_open_folder(request, part_id):
         raise
 
     try:
-        part = Part.objects.get(id=part_id)
+        part = Part.objects.get(id=part_id, organization=organization)
     except ObjectDoesNotExist:
         messages.error(request, "Part object does not exist.")
         return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
@@ -238,7 +238,7 @@ def update_folder_name(request, part_id):
         return _reconnect_drive_redirect(request)
 
     try:
-        part = Part.objects.get(id=part_id)
+        part = Part.objects.get(id=part_id, organization=organization)
     except ObjectDoesNotExist:
         messages.error(request, "Part object does not exist.")
         return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))

@@ -76,10 +76,10 @@ def _offer_api_info(provider_name, offers, manufacturer_part_id):
 class SourcingMatchBOM(BomJsonResponse):
     def get(self, request, part_revision_id):
         response = self.empty_response()
-        part_revision = get_object_or_404(PartRevision, pk=part_revision_id)
         user = request.user
         profile = user.bom_profile()
         organization = profile.organization
+        part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part__organization=organization)
 
         part = part_revision.part
         # The browser passes the quote quantity it is displaying, so the server stays the single

@@ -11,7 +11,7 @@
         <a class="icon-button dropdown-trigger" href="#" data-target="subpart-menu-{{ subpart.id }}" aria-label="More actions"><i class="material-icons">more_horiz</i></a>
         <ul id="subpart-menu-{{ subpart.id }}" class="dropdown-content">
             <li><a href="{% url 'bom:part-edit-subpart' part_id=part.id part_revision_id=part_revision.id subpart_id=subpart.id %}"><i class="material-icons">swap_horiz</i>Change rev</a></li>
-            <li><a class="text-error" href="{% url 'bom:part-remove-subpart' part_id=part.id part_revision_id=part_revision.id subpart_id=subpart.id %}"
+            <li><a data-post class="text-error" href="{% url 'bom:part-remove-subpart' part_id=part.id part_revision_id=part_revision.id subpart_id=subpart.id %}"
                    onclick="return confirm('Are you sure you want to remove {{ subpart.part_revision.part.full_part_number }}?')"><i class="material-icons">delete</i>Remove</a></li>
         </ul>
     </td>

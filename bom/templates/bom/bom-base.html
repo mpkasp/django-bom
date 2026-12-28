@@ -33,5 +33,22 @@
         });
     });
     </script>
+    <!-- Links marked data-post, and submitPost(url), send a POST so that a plain link can never change data. -->
+    <form id="post-form" method="post" hidden>{% csrf_token %}</form>
+    <script>
+    function submitPost(url) {
+        const postForm = document.getElementById('post-form');
+        postForm.action = url;
+        postForm.submit();
+    }
+
+    document.addEventListener('click', function (event) {
+        const link = event.target.closest('a[data-post]');
+        if (link && !event.defaultPrevented) {
+            event.preventDefault();
+            submitPost(link.href);
+        }
+    });
+    </script>
     {% block bom-script %}{% endblock %}
 {% endblock script %}

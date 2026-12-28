@@ -87,7 +87,7 @@ class DirectEditHistoryTest(EditingTestCase):
         self.assertRecordedOnce(lambda: self.client.post(
             reverse('bom:part-edit-subpart', kwargs=dict(kwargs, subpart_id=line.id)),
             {'part_revision': line.part_revision.id, 'count': 1, 'reference': 'R1'}), ChangeItem.KIND_UPDATE_SUBPART)
-        self.assertRecordedOnce(lambda: self.client.get(
+        self.assertRecordedOnce(lambda: self.client.post(
             reverse('bom:part-remove-subpart', kwargs=dict(kwargs, subpart_id=line.id))), ChangeItem.KIND_REMOVE_SUBPART)
         self.assertRecordedOnce(lambda: self.client.post(
             reverse('bom:part-edit-revision', kwargs=kwargs), {'revision': assembly.revision, 'configuration': 'D',
@@ -106,10 +106,10 @@ class DirectEditHistoryTest(EditingTestCase):
         self.assertRecordedOnce(lambda: self.client.post(
             reverse('bom:seller-part-edit', kwargs={'seller_part_id': seller_part.id}),
             dict(seller_data, unit_cost_0='0.75')), ChangeItem.KIND_UPDATE_SELLER_PART)
-        self.assertRecordedOnce(lambda: self.client.get(
+        self.assertRecordedOnce(lambda: self.client.post(
             reverse('bom:seller-part-delete', kwargs={'seller_part_id': seller_part.id})),
             ChangeItem.KIND_DELETE_SELLER_PART)
-        self.assertRecordedOnce(lambda: self.client.get(
+        self.assertRecordedOnce(lambda: self.client.post(
             reverse('bom:manufacturer-part-delete', kwargs={'manufacturer_part_id': manufacturer_part.id})),
             ChangeItem.KIND_DELETE_MANUFACTURER_PART)
         self.assertRecordedOnce(lambda: self.client.post(
@@ -541,7 +541,7 @@ class EditPageTest(EditingTestCase):
         edited = self.client.post(
             reverse('bom:manufacturer-part-edit', kwargs={'manufacturer_part_id': self.alternate.id})
             + f'?next={self.edit_url}', {'manufacturer': 'Globex', 'manufacturer_part_number': 'GLX-2'})
-        deleted = self.client.get(
+        deleted = self.client.post(
             reverse('bom:manufacturer-part-delete', kwargs={'manufacturer_part_id': self.alternate.id}), next_query)
 
         for response in (added, edited, deleted):

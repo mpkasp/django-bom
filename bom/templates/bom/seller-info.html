@@ -39,7 +39,7 @@
         {% if seller is not None %}
             let url = "{% url 'bom:seller-delete' seller_id=seller.id %}";
             if (confirm("Warning! Are you sure you want to delete this Vendor?\n\n{{ seller_parts.count }} of its Vendor parts will also be permanently deleted.")) {
-                window.location.href = url;
+                submitPost(url);
             }
         {% else %}
             confirm("No Vendor to delete!");
