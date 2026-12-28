@@ -200,7 +200,9 @@ def home(request):
     elif request.method == 'POST':
         if 'actions' in request.POST and 'part-action' in request.POST:
             action = request.POST.get('part-action')
-            if action == 'Delete':
+            if action == 'Delete' and not request.user.has_perm(BomPerms.DELETE_PART, organization):
+                messages.error(request, "You are not allowed to delete parts, contact your organization admin.")
+            elif action == 'Delete':
                 part_ids = [part_id for part_id in request.POST.getlist('actions') if part_id.isdigit()]
                 for part_id in part_ids:
                     try:
@@ -376,6 +378,9 @@ def bom_settings(request, tab_anchor=None):
     seats_available = max(organization.subscription_quantity - paid_user_count, 0)
     is_pro = organization.subscription == constants.SUBSCRIPTION_TYPE_PRO
     user_can_manage_members = request.user.has_perm('bom.manage_members', organization)
+    user_can_manage_schema = request.user.has_perm(BomPerms.MANAGE_SCHEMA, organization)
+    schema_actions = {'submit-number-item-len', 'submit-part-class-create', 'submit-part-class-upload',
+                      'change-number-scheme'}
     google_authentication = UserSocialAuth.objects.filter(user=user).first()
 
     organization_parts_count = Part.objects.filter(organization=organization).count()
@@ -464,6 +469,11 @@ def bom_settings(request, tab_anchor=None):
             has_free_viewer_capacity = viewer_count < free_viewer_seats
             has_member_capacity = has_paid_capacity or has_free_viewer_capacity
             seats_available = max(organization.subscription_quantity - paid_user_count, 0)
+
+        elif 'submit-edit-organization' in request.POST and not user_can_manage_members:
+            tab_anchor = ORGANIZATION_TAB
+            messages.error(request, "You are not allowed to edit the organization, contact your organization admin.")
+
         elif 'submit-edit-organization' in request.POST:
             tab_anchor = ORGANIZATION_TAB
             organization_form = OrganizationFormEditSettings(request.POST, instance=organization, user=user)
@@ -568,6 +578,10 @@ def bom_settings(request, tab_anchor=None):
                 else:
                     add_form_error_messages(request, change_settings_form)
 
+        elif schema_actions & request.POST.keys() and not user_can_manage_schema:
+            tab_anchor = INDABOM_TAB
+            messages.error(request, "You are not allowed to manage part classes or part numbers, contact your organization admin.")
+
         elif 'submit-number-item-len' in request.POST:
             tab_anchor = INDABOM_TAB
             organization_number_len_form = OrganizationNumberLenForm(request.POST, instance=organization)
@@ -613,18 +627,24 @@ def bom_settings(request, tab_anchor=None):
             return response
 
         elif 'part-class-action' in request.POST and part_class_action is not None:
+            selected_part_classes = PartClass.objects.filter(id__in=part_class_action_ids, organization=organization)
+            part_class_action_permission = BomPerms.MANAGE_SCHEMA if part_class_action == 'submit-part-class-delete' \
+                else BomPerms.MANAGE_SOURCING
             if len(part_class_action_ids) <= 0:
                 messages.warning(request, "No action was taken because no part classes were selected. Select part classes by checking the checkboxes below.")
+            elif not request.user.has_perm(part_class_action_permission, organization):
+                tab_anchor = INDABOM_TAB
+                messages.error(request, "You are not allowed to manage part classes, contact your organization admin.")
             elif part_class_action == 'submit-part-class-enable-sourcing':
                 tab_anchor = INDABOM_TAB
-                PartClass.objects.filter(id__in=part_class_action_ids).update(sourcing_enabled=True)
+                selected_part_classes.update(sourcing_enabled=True)
             elif part_class_action == 'submit-part-class-disable-sourcing':
                 tab_anchor = INDABOM_TAB
-                PartClass.objects.filter(id__in=part_class_action_ids).update(sourcing_enabled=False)
+                selected_part_classes.update(sourcing_enabled=False)
             elif part_class_action == 'submit-part-class-delete':
                 tab_anchor = INDABOM_TAB
                 try:
-                    PartClass.objects.filter(id__in=part_class_action_ids).delete()
+                    selected_part_classes.delete()
                 except PartClass.DoesNotExist as err:
                     messages.error(request, f"No part class found: {err}")
                 except ProtectedError as err:
@@ -779,8 +799,10 @@ def manufacturer_manage(request, manufacturer_id=None):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.MANAGE_SOURCING)
+@require_POST
 def manufacturer_delete(request, manufacturer_id):
-    manufacturer = get_object_or_404(Manufacturer, pk=manufacturer_id)
+    organization = request.user.bom_profile().organization
+    manufacturer = get_object_or_404(Manufacturer, pk=manufacturer_id, organization=organization)
     manufacturer.delete()
     return HttpResponseRedirect(reverse('bom:manufacturers'))
 
@@ -872,8 +894,10 @@ def seller_manage(request, seller_id=None):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.MANAGE_SOURCING)
+@require_POST
 def seller_delete(request, seller_id):
-    seller = get_object_or_404(Seller, pk=seller_id)
+    organization = request.user.bom_profile().organization
+    seller = get_object_or_404(Seller, pk=seller_id, organization=organization)
     seller.delete()
     return HttpResponseRedirect(reverse('bom:sellers'))
 
@@ -947,7 +971,7 @@ def part_info(request, part_id, part_revision_id=None):
     if part_revision_id is None:
         part_revision = part.latest()
     else:
-        part_revision = get_object_or_404(PartRevision, pk=part_revision_id)
+        part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part=part)
 
     try:
         selected_rev_is_latest = part_revision.revision == part.latest().revision
@@ -1146,7 +1170,7 @@ def part_upload_bom(request, part_id):
     organization = profile.organization
 
     try:
-        parent_part = Part.objects.get(id=part_id)
+        parent_part = Part.objects.get(id=part_id, organization=organization)
     except Part.DoesNotExist:
         messages.error(request, "No part found with given part_id {}.".format(part_id))
         return HttpResponseRedirect(request.META.get('HTTP_REFERER'), '/')
@@ -1582,7 +1606,7 @@ def part_edit(request, part_id):
     profile = user.bom_profile()
     organization = profile.organization
 
-    part = get_object_or_404(Part, pk=part_id)
+    part = get_object_or_404(Part, pk=part_id, organization=organization)
     title = 'Edit Part {}'.format(part.full_part_number())
 
     action = reverse('bom:part-edit', kwargs={'part_id': part_id})
@@ -1625,7 +1649,7 @@ def manage_bom(request, part_id, part_revision_id):
 
     part = get_object_or_404(Part, pk=part_id)
 
-    part_revision = get_object_or_404(PartRevision, pk=part_revision_id)
+    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part=part)
 
     if part.organization != organization:
         messages.error(request, "Cant access a part that is not yours!")
@@ -1686,8 +1710,10 @@ def manage_bom(request, part_id, part_revision_id):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.DELETE_PART)
+@require_POST
 def part_delete(request, part_id):
-    part = get_object_or_404(Part, pk=part_id)
+    organization = request.user.bom_profile().organization
+    part = get_object_or_404(Part, pk=part_id, organization=organization)
     part.delete()
     return HttpResponseRedirect(reverse('bom:home'))
 
@@ -1695,7 +1721,8 @@ def part_delete(request, part_id):
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.EDIT_PART)
 def part_image_upload(request, part_id):
-    part = get_object_or_404(Part, pk=part_id)
+    organization = request.user.bom_profile().organization
+    part = get_object_or_404(Part, pk=part_id, organization=organization)
     if request.method == 'POST':
         old_name = part.image.name
         form = PartImageForm(request.POST, request.FILES, instance=part)
@@ -1712,8 +1739,10 @@ def part_image_upload(request, part_id):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.EDIT_PART)
+@require_POST
 def part_image_delete(request, part_id):
-    part = get_object_or_404(Part, pk=part_id)
+    organization = request.user.bom_profile().organization
+    part = get_object_or_404(Part, pk=part_id, organization=organization)
     if part.image:
         # delete() removes the file from storage and clears the field, then persists the row.
         part.image.delete(save=True)
@@ -1728,7 +1757,8 @@ def add_subpart(request, part_id, part_revision_id):
     profile = user.bom_profile()
     organization = profile.organization
 
-    part_revision = get_object_or_404(PartRevision, pk=part_revision_id)
+    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part_id=part_id,
+                                      part__organization=organization)
     refusal = _refuse_immutable_edit(request, part_revision)
     if refusal:
         return refusal
@@ -1761,16 +1791,19 @@ def add_subpart(request, part_id, part_revision_id):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.EDIT_PART)
+@require_POST
 def remove_subpart(request, part_id, part_revision_id, subpart_id):
-    part_revision = get_object_or_404(PartRevision, pk=part_revision_id)
-    subpart = get_object_or_404(Subpart, pk=subpart_id)
+    organization = request.user.bom_profile().organization
+    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part_id=part_id,
+                                      part__organization=organization)
+    subpart = get_object_or_404(Subpart, pk=subpart_id, assemblies__partrevision=part_revision)
     refusal = _refuse_immutable_edit(request, part_revision, subpart)
     if refusal:
         return refusal
     before = _subpart_values(subpart)
     subpart.delete()
     record_direct_edit(
-        request.user.bom_profile().organization, request.user, part_revision.part, ChangeItem.KIND_REMOVE_SUBPART,
+        organization, request.user, part_revision.part, ChangeItem.KIND_REMOVE_SUBPART,
         f"Remove {before['subpart_part_number']} from {_revision_label(part_revision)}",
         part_revision=part_revision, before=before, payload={'subpart_part_number': before['subpart_part_number'],
                                                              'do_not_load': before['do_not_load']},
@@ -1811,6 +1844,7 @@ def property_definition_edit(request, property_definition_id=None):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.MANAGE_SCHEMA)
+@require_POST
 def property_definition_delete(request, property_definition_id):
     user = request.user
     profile = user.bom_profile()
@@ -1882,6 +1916,7 @@ def quantity_of_measure_edit(request, quantity_of_measure_id=None):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.MANAGE_SCHEMA)
+@require_POST
 def quantity_of_measure_delete(request, quantity_of_measure_id):
     user = request.user
     profile = user.bom_profile()
@@ -1914,7 +1949,7 @@ def part_class_edit(request, part_class_id):
     profile = user.bom_profile()
     organization = profile.organization
 
-    part_class = get_object_or_404(PartClass, pk=part_class_id)
+    part_class = get_object_or_404(PartClass, pk=part_class_id, organization=organization)
     title = 'Edit Part Class {}'.format(part_class.__str__())
 
     if request.method == 'POST':
@@ -1965,9 +2000,10 @@ def edit_subpart(request, part_id, part_revision_id, subpart_id):
     organization = profile.organization
     action = reverse('bom:part-edit-subpart', kwargs={'part_id': part_id, 'subpart_id': subpart_id, 'part_revision_id': part_revision_id})
 
-    part = get_object_or_404(Part, pk=part_id)
-    subpart = get_object_or_404(Subpart, pk=subpart_id)
-    refusal = _refuse_immutable_edit(request, get_object_or_404(PartRevision, pk=part_revision_id), subpart)
+    part = get_object_or_404(Part, pk=part_id, organization=organization)
+    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part=part)
+    subpart = get_object_or_404(Subpart, pk=subpart_id, assemblies__partrevision=part_revision)
+    refusal = _refuse_immutable_edit(request, part_revision, subpart)
     if refusal:
         return refusal
     title = f'Edit subpart {subpart.part_revision.part.full_part_number()}'
@@ -1978,15 +2014,14 @@ def edit_subpart(request, part_id, part_revision_id, subpart_id):
         form = SubpartForm(request.POST, instance=subpart, organization=organization, part_id=subpart.part_revision.part.id)
         if form.is_valid():
             form.save()
-            parent_revision = get_object_or_404(PartRevision, pk=part_revision_id)
             record_direct_edit(
-                organization, user, parent_revision.part, ChangeItem.KIND_UPDATE_SUBPART,
-                f"Update {before['subpart_part_number']} in {_revision_label(parent_revision)}",
-                part_revision=parent_revision, before=before,
+                organization, user, part, ChangeItem.KIND_UPDATE_SUBPART,
+                f"Update {before['subpart_part_number']} in {_revision_label(part_revision)}",
+                part_revision=part_revision, before=before,
                 payload={'subpart_part_number': before['subpart_part_number'], 'count': form.cleaned_data['count'],
                          'reference': form.cleaned_data['reference'],
                          'do_not_load': form.cleaned_data['do_not_load']},
-                result={'part_revision_id': parent_revision.id, 'subpart_id': subpart.id})
+                result={'part_revision_id': part_revision.id, 'subpart_id': subpart.id})
             return JsonResponse({}) if _is_fetch(request) else HttpResponseRedirect(next_url)
         elif _is_fetch(request):
             return _form_error_response(form)
@@ -2001,8 +2036,11 @@ def edit_subpart(request, part_id, part_revision_id, subpart_id):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.EDIT_PART)
+@require_POST
 def remove_all_subparts(request, part_id, part_revision_id):
-    part_revision = get_object_or_404(PartRevision, pk=part_revision_id)
+    organization = request.user.bom_profile().organization
+    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part_id=part_id,
+                                      part__organization=organization)
     refusal = _refuse_immutable_edit(request, part_revision)
     if refusal:
         return refusal
@@ -2010,7 +2048,7 @@ def remove_all_subparts(request, part_id, part_revision_id):
     part_revision.assembly.subparts.all().delete()
     if lines:
         record_direct_edit(
-            request.user.bom_profile().organization, request.user, part_revision.part, ChangeItem.KIND_REMOVE_SUBPART,
+            organization, request.user, part_revision.part, ChangeItem.KIND_REMOVE_SUBPART,
             f"Remove all {len(lines)} lines from {_revision_label(part_revision)}", part_revision=part_revision,
             before={'lines': lines}, payload={'all': True}, result={'part_revision_id': part_revision.id})
     return HttpResponseRedirect(_edit_page_url(part_id, part_revision_id) + '#bom')
@@ -2031,8 +2069,8 @@ def _save_seller_part(request, organization, form, manufacturer_part, before=Non
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.MANAGE_SOURCING)
 def seller_part_add(request, manufacturer_part_id):
-    mp = get_object_or_404(ManufacturerPart, pk=manufacturer_part_id)
     organization = request.user.bom_profile().organization
+    mp = get_object_or_404(ManufacturerPart, pk=manufacturer_part_id, part__organization=organization)
 
     instance = SellerPart(manufacturer_part=mp)
     next_url = reverse('bom:part-info', kwargs={'part_id': mp.part.id}) + '?tab_anchor=sourcing'
@@ -2104,8 +2142,11 @@ def manufacturer_part_manage(request, part_id=None, manufacturer_part_id=None):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.MANAGE_SOURCING)
+@require_POST
 def manufacturer_part_delete(request, manufacturer_part_id):
-    manufacturer_part = get_object_or_404(ManufacturerPart, pk=manufacturer_part_id)
+    organization = request.user.bom_profile().organization
+    manufacturer_part = get_object_or_404(ManufacturerPart, pk=manufacturer_part_id,
+                                          part__organization=organization)
     part = manufacturer_part.part
     refusal = _refuse_locked_manufacturer_parts(request, part)
     if refusal:
@@ -2113,7 +2154,7 @@ def manufacturer_part_delete(request, manufacturer_part_id):
     before = _manufacturer_part_values(manufacturer_part)
     manufacturer_part.delete()
     record_direct_edit(
-        request.user.bom_profile().organization, request.user, part, ChangeItem.KIND_DELETE_MANUFACTURER_PART,
+        organization, request.user, part, ChangeItem.KIND_DELETE_MANUFACTURER_PART,
         f"Delete manufacturer part {before['manufacturer_part_number']} of {part.full_part_number()}",
         before=before, payload={'manufacturer_part_id': manufacturer_part_id}, result={'part_id': part.id})
     return HttpResponseRedirect(_next_url_or(
@@ -2183,14 +2224,16 @@ def seller_part_manage(request, manufacturer_part_id=None, seller_part_id=None):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.MANAGE_SOURCING)
+@require_POST
 def seller_part_delete(request, seller_part_id):
-    sp = get_object_or_404(SellerPart, pk=seller_part_id)
+    organization = request.user.bom_profile().organization
+    sp = get_object_or_404(SellerPart, pk=seller_part_id, manufacturer_part__part__organization=organization)
     part = sp.manufacturer_part.part
     before = _seller_part_values(sp)
     summary = (f"Delete {sp.seller.name} price on {sp.manufacturer_part.manufacturer_part_number} of "
                f"{part.full_part_number()}")
     sp.delete()
-    record_direct_edit(request.user.bom_profile().organization, request.user, part,
+    record_direct_edit(organization, request.user, part,
                        ChangeItem.KIND_DELETE_SELLER_PART, summary, before=before,
                        payload={'seller_part_id': seller_part_id}, result={'part_id': part.id})
     return HttpResponseRedirect(reverse('bom:part-info', kwargs={'part_id': part.id}) + '?tab_anchor=sourcing')
@@ -2287,9 +2330,12 @@ def _refuse_under_review(request, part_revision):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.EDIT_PART)
+@require_POST
 def part_revision_draft(request, part_id, part_revision_id):
     user = request.user
-    part_revision = get_object_or_404(PartRevision, pk=part_revision_id)
+    organization = request.user.bom_profile().organization
+    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part_id=part_id,
+                                      part__organization=organization)
     if not _refuse_under_review(request, part_revision):
         part_revision.configuration = constants.CONFIGURATION_TYPE_DRAFT
         try:
@@ -2302,8 +2348,11 @@ def part_revision_draft(request, part_id, part_revision_id):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.OBSOLETE_REVISION)
+@require_POST
 def part_revision_obsolete(request, part_id, part_revision_id):
-    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part_id=part_id)
+    organization = request.user.bom_profile().organization
+    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part_id=part_id,
+                                      part__organization=organization)
 
     if not request.user.has_perm(BomPerms.OBSOLETE_REVISION, part_revision):
         messages.error(request, 'Part is immutable. You do not have permission to perform this action.')
@@ -2349,7 +2398,7 @@ def part_revision_new(request, part_id):
     profile = user.bom_profile()
     organization = profile.organization
 
-    part = get_object_or_404(Part, pk=part_id)
+    part = get_object_or_404(Part, pk=part_id, organization=organization)
     title = 'New Revision for {}'.format(part.full_part_number())
     action = reverse('bom:part-revision-new', kwargs={'part_id': part_id})
 
@@ -2360,7 +2409,7 @@ def part_revision_new(request, part_id):
     all_used_part_revisions = PartRevision.objects.filter(part=part)
     used_in_subparts = Subpart.objects.filter(part_revision__in=all_used_part_revisions)
     used_in_assembly_ids = AssemblySubparts.objects.filter(subpart__in=used_in_subparts).values_list('assembly', flat=True)
-    all_used_in_prs = PartRevision.objects.filter(assembly__in=used_in_assembly_ids)
+    all_used_in_prs = PartRevision.objects.filter(assembly__in=used_in_assembly_ids, part__organization=organization)
     used_part_revisions = all_used_in_prs.filter(configuration=constants.CONFIGURATION_TYPE_DRAFT)
 
     if request.method == 'POST':
@@ -2371,8 +2420,8 @@ def part_revision_new(request, part_id):
 
             revisions_to_roll = request.POST.getlist('roll')
             # TODO: could optimize this, but probably shouldn't get too crazy so may be fine...
-            for r_id in revisions_to_roll:
-                subparts = PartRevision.objects.get(id=r_id).assembly.subparts \
+            for used_part_revision in used_part_revisions.filter(id__in=revisions_to_roll):
+                subparts = used_part_revision.assembly.subparts \
                     .filter(part_revision__in=all_part_revisions)
                 subparts.update(part_revision=new_part_revision)
 
@@ -2418,8 +2467,11 @@ def part_revision_edit(request, part_id, part_revision_id):
 
 @login_required(login_url=BOM_LOGIN_URL)
 @bom_permission_required(BomPerms.DELETE_PART)
+@require_POST
 def part_revision_delete(request, part_id, part_revision_id):
-    part_revision = get_object_or_404(PartRevision, pk=part_revision_id)
+    organization = request.user.bom_profile().organization
+    part_revision = get_object_or_404(PartRevision, pk=part_revision_id, part_id=part_id,
+                                      part__organization=organization)
     part = part_revision.part
     part_revision.delete()
 

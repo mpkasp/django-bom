@@ -389,6 +389,8 @@ class OrganizationForm(OrganizationBaseForm):
             self.fields['owner'] = UserModelChoiceField(
                 queryset=user_qs, label='Owner', initial=self.instance.owner, required=True
             )
+        else:
+            self.fields.pop('owner', None)
 
 
 class OrganizationFormEditSettings(OrganizationForm):
@@ -736,7 +738,7 @@ class PartClassSelectionForm(OrganizationFormMixin, forms.Form):
         try:
             return PartClass.objects.get(organization=self.organization, code=pc_input.split(':')[0])
         except PartClass.DoesNotExist:
-            pc = PartClass.objects.filter(name__icontains=pc_input).order_by('name').first()
+            pc = PartClass.objects.filter(organization=self.organization, name__icontains=pc_input).order_by('name').first()
             if pc:
                 return pc
             self.add_error('part_class', 'Select a valid part class.')

@@ -529,7 +529,7 @@
                                                 <a class="table-action"
                                                    href="{% url 'bom:property-definition-edit' property_definition_id=prop.id %}"><i
                                                         class="material-icons left">edit</i>Edit</a>
-                                                <a class="table-action text-error"
+                                                <a data-post class="table-action text-error"
                                                    href="{% url 'bom:property-definition-delete' property_definition_id=prop.id %}"
                                                    onclick="return confirm('Are you sure you want to delete this property definition?')"><i
                                                         class="material-icons left">delete</i></a>
@@ -595,7 +595,7 @@
                                                 <a class="table-action"
                                                    href="{% url 'bom:quantity-of-measure-edit' quantity_of_measure_id=qom.id %}"><i
                                                         class="material-icons left">edit</i>Edit</a>
-                                                <a class="table-action text-error"
+                                                <a data-post class="table-action text-error"
                                                    href="{% url 'bom:quantity-of-measure-delete' quantity_of_measure_id=qom.id %}"
                                                    onclick="return confirm('Are you sure you want to delete this quantity of measure and all its units?')"><i
                                                         class="material-icons left">delete</i></a>

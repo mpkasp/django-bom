@@ -379,7 +379,7 @@
                     </div>
                     <div class="modal-footer" style="padding: 0;">
                         {% if part.image %}
-                            <a href="{% url 'bom:part-image-delete' part_id=part.id %}"
+                            <a data-post href="{% url 'bom:part-image-delete' part_id=part.id %}"
                                onclick="return confirm('Remove this part picture?');"
                                class="waves-effect btn-flat text-error left">Remove</a>
                         {% endif %}
@@ -472,7 +472,7 @@
             {% if part_revision is not None %}
                 let url = "{% url 'bom:part-revision-delete' part_id=part.id part_revision_id=part_revision.id %}";
                 if (confirm("Are you sure you want to delete this revision?\n\nIt will be deleted permanently.")) {
-                    window.location.href = url;
+                    submitPost(url);
                 }
             {% else %}
                 confirm("No part revisions to delete!");
@@ -495,7 +495,7 @@
                     confirmText += "WARNING! Transition is not valid, but you have permissions to make the change anyways. Proceed with caution.\n\n";
                 }
                 if (confirm(confirmText)) {
-                    window.location.href = url;
+                    submitPost(url);
                 }
             {% else %}
                 confirm("No part revisions to change!");

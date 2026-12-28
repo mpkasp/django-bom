@@ -14,6 +14,7 @@ from social_django.utils import load_strategy
 
 from bom.decorators import google_authenticated
 from bom.models import Part
+from bom.permissions import BomPerms
 
 logger = logging.getLogger(__name__)
 
@@ -194,7 +195,7 @@ def get_or_create_and_open_folder(request, part_id):
         raise
 
     try:
-        part = Part.objects.get(id=part_id)
+        part = Part.objects.get(id=part_id, organization=organization)
     except ObjectDoesNotExist:
         messages.error(request, "Part object does not exist.")
         return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
@@ -209,6 +210,9 @@ def get_or_create_and_open_folder(request, part_id):
                     return _reconnect_drive_redirect(request)
                 messages.error(request, "Error: {}".format(e))
                 return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+    elif not user.has_perm(BomPerms.EDIT_PART, organization):
+        messages.error(request, "This part has no Google Drive folder yet, and you don't have permission to create one.")
+        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
     # TODO: Check if the folder name exists already before creating it ?
     else:
         try:
@@ -238,7 +242,7 @@ def update_folder_name(request, part_id):
         return _reconnect_drive_redirect(request)
 
     try:
-        part = Part.objects.get(id=part_id)
+        part = Part.objects.get(id=part_id, organization=organization)
     except ObjectDoesNotExist:
         messages.error(request, "Part object does not exist.")
         return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))

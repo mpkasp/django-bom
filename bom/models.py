@@ -437,7 +437,8 @@ class Part(OrganizationScopedModel):
         revisions = PartRevision.objects.filter(part=self)
         used_in_subparts = Subpart.objects.filter(part_revision__in=revisions)
         used_in_assembly_ids = AssemblySubparts.objects.filter(subpart__in=used_in_subparts).values_list('assembly', flat=True)
-        used_in_prs = PartRevision.objects.filter(assembly__in=used_in_assembly_ids)
+        used_in_prs = PartRevision.objects.filter(assembly__in=used_in_assembly_ids,
+                                                  part__organization=self.organization_id)
         return used_in_prs
 
     def where_used_recursive(self):
@@ -821,7 +822,8 @@ class PartRevision(models.Model):
         # so we can look up subparts, then their assemblys, then their partrevisions
         used_in_subparts = Subpart.objects.filter(part_revision=self)
         used_in_assembly_ids = AssemblySubparts.objects.filter(subpart__in=used_in_subparts).values_list('assembly', flat=True)
-        used_in_pr = PartRevision.objects.filter(assembly__in=used_in_assembly_ids).order_by('-revision')
+        used_in_pr = PartRevision.objects.filter(
+            assembly__in=used_in_assembly_ids, part__organization=self.part.organization_id).order_by('-revision')
         return used_in_pr
 
     def where_used_full(self):
@@ -844,7 +846,8 @@ class PartRevision(models.Model):
                 return []
 
             used_in_subparts = Subpart.objects.filter(part_revision=rev)
-            parents = PartRevision.objects.filter(assembly__subparts__in=used_in_subparts).distinct()
+            parents = PartRevision.objects.filter(
+                assembly__subparts__in=used_in_subparts, part__organization=self.part.organization_id).distinct()
 
             if not parents:
                 return []

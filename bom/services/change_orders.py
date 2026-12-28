@@ -118,6 +118,7 @@ def change_order_for(part_revision):
 def submit(change, user):
     """Send the change order for review and lock its revisions, so what is approved is what was reviewed."""
     changes._require_author(change, user)
+    _require_editor(change.organization, user)
     _require_editable(change)
     revisions = _revisions(change)
     if not revisions:

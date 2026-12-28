@@ -31,7 +31,7 @@
         <div id="bom" class="card-panel">
             <div class="table-toolbar">
                 <h5>Bill of materials</h5>
-                <a id="remove-all-subparts" class="btn-outline btn-outline-danger waves-effect"{% if not subparts %} hidden{% endif %}
+                <a data-post id="remove-all-subparts" class="btn-outline btn-outline-danger waves-effect"{% if not subparts %} hidden{% endif %}
                    href="{% url 'bom:part-remove-all-subparts' part_id=part.id part_revision_id=part_revision.id %}"
                    onclick="return confirm('Are you sure you want to remove ALL subparts from {{ part.full_part_number }}?')">Remove all subparts</a>
             </div>
@@ -136,7 +136,7 @@
                                             <li><a href="#" onclick="document.getElementById('make-primary-{{ manufacturer_part.id }}').submit(); return false;"><i class="material-icons">star</i>Make primary</a></li>
                                         {% endif %}
                                         <li><a href="{% url 'bom:manufacturer-part-edit' manufacturer_part_id=manufacturer_part.id %}?next={{ request.path|urlencode }}"><i class="material-icons">edit</i>Edit</a></li>
-                                        <li><a class="text-error" href="{% url 'bom:manufacturer-part-delete' manufacturer_part_id=manufacturer_part.id %}?next={{ request.path|urlencode }}"
+                                        <li><a data-post class="text-error" href="{% url 'bom:manufacturer-part-delete' manufacturer_part_id=manufacturer_part.id %}?next={{ request.path|urlencode }}"
                                                onclick="return confirm('Are you sure you want to delete {{ manufacturer_part.manufacturer_part_number|escapejs }}?\n\nIts vendor parts will also be permanently deleted.')"><i class="material-icons">delete</i>Delete</a></li>
                                     </ul>
                                     {% if manufacturer_part.id != part.primary_manufacturer_part_id %}
