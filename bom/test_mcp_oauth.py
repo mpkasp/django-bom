@@ -21,7 +21,7 @@ from bom.mcp.asgi import build_application
 from bom.mcp.auth import ConnectionTokenVerifier
 from bom.mcp.consent import access_choices
 from bom.mcp.server import mcp
-from bom.models import APIToken
+from bom.models import APIToken, Organization
 from bom.permissions import BomPerms
 from bom.test_mcp import MCPClient, MCPTestCase, deny_everything
 from bom.views.views import editor_install_links
@@ -77,6 +77,13 @@ class OAuthDiscoveryTest(OAuthMCPTestCase):
     def test_revoked_pasted_token_is_rejected(self):
         self.read_token.revoke()
         self.assertEqual(self.mcp(self.read_plaintext).rpc('tools/list').status_code, 401)
+
+    def test_pasted_token_of_a_former_member_is_refused(self):
+        self.profile.organization = None
+        self.profile.save()
+        result, error = self.mcp(self.read_plaintext).call('get_organization')
+        self.assertIsNone(result)
+        self.assertIn('no longer a member', error)
 
 
 class OAuthWithoutIssuerTest(MCPTestCase):
@@ -174,6 +181,18 @@ class OAuthTokenTest(OAuthMCPTestCase):
         self.user.is_active = False
         self.user.save()
         self.assertEqual(self.mcp(plaintext).rpc('tools/list').status_code, 401)
+
+    def test_connection_does_not_reach_an_organization_its_user_left(self):
+        plaintext = self.make_toolkit_token(self.application)
+        self.assertEqual(self.mcp(plaintext).call('get_organization')[0]['name'], self.organization.name)
+
+        self.profile.organization = None
+        self.profile.save()
+        self.assertEqual(self.mcp(plaintext).rpc('tools/list').status_code, 401)
+
+        self.profile.organization = Organization.objects.create(name='Elsewhere', owner=self.user)
+        self.profile.save()
+        self.assertEqual(self.mcp(plaintext).call('get_organization')[0]['name'], 'Elsewhere')
 
 
 def radio_scopes(response):
