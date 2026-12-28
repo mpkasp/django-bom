@@ -231,7 +231,7 @@ the command line (the plaintext is printed once):
 ```
 uv run python manage.py create_api_token <username> --name "Claude Code" --scopes read,write
 ```
-A token acts as that user in their organization: role permissions still apply, and a `read`-only token can never write. Use `--scopes read,write,release` for a token that may also release revisions and approve change orders.
+A token acts as that user in their organization: role permissions still apply, and a `read`-only token can never write. It stops working when the user leaves that organization. Use `--scopes read,write,release` for a token that may also release revisions and approve change orders.
 Connect a client that can set headers with the token in the `Authorization` header, e.g.:
 ```
 claude mcp add --transport http indabom http://localhost:8000/mcp --header "Authorization: Bearer <token>"

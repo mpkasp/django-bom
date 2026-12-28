@@ -290,6 +290,53 @@ class MCPServerTest(MCPTestCase):
         self.assertEqual((result['part_number'], result['part_class']), ('CAP-1', None))
 
 
+class MCPMembershipTest(MCPTestCase):
+    def setUp(self):
+        super().setUp()
+        self.person, _, self.plaintext = self.member('morgan')
+
+    def assert_refused(self):
+        client = self.mcp(self.plaintext)
+        for tool in ('get_organization', 'search_parts'):
+            result, error = client.call(tool)
+            self.assertIsNone(result, tool)
+            self.assertIn('no longer a member', error)
+
+    def leave(self):
+        self.client.force_login(self.person)
+        self.client.post(reverse('bom:settings'), {'submit-leave-organization': ''})
+        self.assertIsNone(self.person.bom_profile().organization)
+
+    def test_a_current_member_can_read(self):
+        result, error = self.mcp(self.plaintext).call('get_organization')
+        self.assertIsNone(error)
+        self.assertEqual(result['name'], self.organization.name)
+
+    def test_a_removed_member_is_refused(self):
+        self.client.force_login(self.user)
+        self.client.post(reverse('bom:settings'), {
+            'submit-remove-user': '', f'remove_user_meta_id_{self.person.bom_profile().id}': ''})
+        self.assertIsNone(self.person.bom_profile().organization)
+        self.assert_refused()
+
+    def test_a_member_who_left_is_refused(self):
+        self.leave()
+        self.assert_refused()
+
+    def test_a_member_who_moved_to_another_organization_is_refused(self):
+        self.leave()
+        profile = self.person.bom_profile()
+        profile.organization = create_a_fake_organization(self.person)
+        profile.role = constants.ROLE_TYPE_ADMIN
+        profile.save()
+        self.assert_refused()
+
+    def test_a_superuser_who_left_is_refused(self):
+        User.objects.filter(pk=self.person.pk).update(is_superuser=True)
+        self.leave()
+        self.assert_refused()
+
+
 class MCPExportBomCsvTest(MCPTestCase):
     def setUp(self):
         super().setUp()

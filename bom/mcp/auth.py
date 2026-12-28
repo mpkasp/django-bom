@@ -156,6 +156,10 @@ class Actor:
         token = _token_from_request(ctx.request_context.request) or _token_from_access_token(get_access_token())
         if token is None:
             raise ToolError('Not authenticated.')
+        # Checked for superusers too: has_perm lets them past roles, but a token reaches only its user's own organization.
+        if token.user.bom_profile().organization_id != token.organization_id:
+            raise ToolError("This token's user is no longer a member of its organization. Connect again or create a new "
+                            "token from their current organization.")
         return cls(token, agent_client=_client_name(ctx))
 
     def token_level(self):
