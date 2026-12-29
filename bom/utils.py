@@ -1,5 +1,9 @@
 # This file is to have no project dependencies
 
+from django.http import HttpResponseRedirect
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+
 
 def increment_char(c):
     """
@@ -231,3 +235,11 @@ def user_display_name(user):
     """How a person is shown to others: their name, else their email. The username is only a fallback for older
     accounts with neither."""
     return user.get_full_name() or user.email or user.username
+
+
+def redirect_back(request):
+    """To the page the request came from when it is on this site, else to the home page."""
+    referer = request.META.get('HTTP_REFERER')
+    if url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return HttpResponseRedirect(referer)
+    return HttpResponseRedirect(reverse('bom:home'))
