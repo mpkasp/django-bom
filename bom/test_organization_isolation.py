@@ -211,7 +211,7 @@ class OtherOrganizationTest(OrganizationIsolationTestCase):
         with mock.patch.multiple('bom.third_party_apis.google_drive', has_drive_scope=mock.Mock(return_value=True),
                                  get_service=mock.DEFAULT, _folder_exists=mock.Mock(return_value=True)):
             response = self.client.get(reverse('google-drive:add-folder', kwargs={'part_id': self.other_part.id}))
-        self.assertRedirects(response, '/', fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('bom:home'), fetch_redirect_response=False)
 
 
 class PartClassActionTest(OrganizationIsolationTestCase):

@@ -4,6 +4,8 @@ from django.contrib import messages
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 
+from bom.utils import redirect_back
+
 
 def google_authenticated(function):
     @wraps(function)
@@ -25,7 +27,7 @@ def bom_permission_required(perm):
             organization = request.user.bom_profile().organization
             if not request.user.has_perm(perm, organization):
                 messages.error(request, "You don't have permission to perform this action.")
-                return HttpResponseRedirect(request.META.get('HTTP_REFERER') or reverse('bom:home'))
+                return redirect_back(request)
             return function(request, *args, **kwargs)
 
         return wrap

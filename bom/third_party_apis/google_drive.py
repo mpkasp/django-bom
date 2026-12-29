@@ -15,6 +15,7 @@ from social_django.utils import load_strategy
 from bom.decorators import google_authenticated
 from bom.models import Part
 from bom.permissions import BomPerms
+from bom.utils import redirect_back
 
 logger = logging.getLogger(__name__)
 
@@ -198,7 +199,7 @@ def get_or_create_and_open_folder(request, part_id):
         part = Part.objects.get(id=part_id, organization=organization)
     except ObjectDoesNotExist:
         messages.error(request, "Part object does not exist.")
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+        return redirect_back(request)
 
     if part.google_drive_parent:
         # if they aren't the owner, let's just try to go to the folder...
@@ -209,10 +210,10 @@ def get_or_create_and_open_folder(request, part_id):
                 if _is_insufficient_scope(e):
                     return _reconnect_drive_redirect(request)
                 messages.error(request, "Error: {}".format(e))
-                return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+                return redirect_back(request)
     elif not user.has_perm(BomPerms.EDIT_PART, organization):
         messages.error(request, "This part has no Google Drive folder yet, and you don't have permission to create one.")
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+        return redirect_back(request)
     # TODO: Check if the folder name exists already before creating it ?
     else:
         try:
@@ -226,7 +227,7 @@ def get_or_create_and_open_folder(request, part_id):
                     msg += '<br>You may need to ask your organization owner to share the organization folder with you.'
                 messages.error(request, "Error: {}".format(msg))
 
-            return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+            return redirect_back(request)
 
     return HttpResponseRedirect('https://drive.google.com/drive/folders/{}'.format(part.google_drive_parent))
 
@@ -245,7 +246,7 @@ def update_folder_name(request, part_id):
         part = Part.objects.get(id=part_id, organization=organization)
     except ObjectDoesNotExist:
         messages.error(request, "Part object does not exist.")
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+        return redirect_back(request)
 
     try:
         if not organization.google_drive_parent:

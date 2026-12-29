@@ -110,7 +110,7 @@ from bom.services.search import latest_part_revisions, search_parts
 from bom.third_party_apis.base_api import BaseApiError
 from bom.third_party_apis.google_drive import has_drive_scope
 from bom.third_party_apis.sourcing import PROBE_CANDIDATE_LIMIT, build_provider, provider_credential_schema, provider_is_configured
-from bom.utils import check_references_for_duplicates, prep_for_sorting_nicely
+from bom.utils import check_references_for_duplicates, prep_for_sorting_nicely, redirect_back
 
 logger = logging.getLogger(__name__)
 UserMeta = get_user_meta_model()
@@ -1072,11 +1072,11 @@ def part_export_bom(request, part_id=None, part_revision_id=None, flat=False, so
         part = part_revision.part
     else:
         messages.error(request, "View requires part or part revision.")
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER'), '/')
+        return redirect_back(request)
 
     if part.organization != organization:
         messages.error(request, "Cant export a part that is not yours!")
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER'), '/')
+        return redirect_back(request)
 
     single_level = not flat and request.GET.get('levels') == '1'
     if flat:
@@ -1093,10 +1093,10 @@ def part_export_bom(request, part_id=None, part_revision_id=None, flat=False, so
         csv_text = bom_csv(part_revision, layout, qty, sourcing=sourcing, sourcing_detailed=sourcing_detailed)
     except ServiceError as err:
         messages.error(request, f"Error: {err.message} Contact info@indabom.com to resolve.")
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER'), '/')
+        return redirect_back(request)
     except AttributeError as err:
         messages.error(request, err)
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER'), '/')
+        return redirect_back(request)
 
     response = HttpResponse(csv_text, content_type='text/csv')
     filename = f'indabom_export_{part.full_part_number()}_rev{part_revision.revision}_{layout}'
@@ -1173,7 +1173,7 @@ def part_upload_bom(request, part_id):
         parent_part = Part.objects.get(id=part_id, organization=organization)
     except Part.DoesNotExist:
         messages.error(request, "No part found with given part_id {}.".format(part_id))
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER'), '/')
+        return redirect_back(request)
 
     return_url = request.META.get('HTTP_REFERER')
     if not url_has_allowed_host_and_scheme(return_url, allowed_hosts={request.get_host()}):
@@ -1653,7 +1653,7 @@ def manage_bom(request, part_id, part_revision_id):
 
     if part.organization != organization:
         messages.error(request, "Cant access a part that is not yours!")
-        return HttpResponseRedirect(request.META.get('HTTP_REFERER'), '/')
+        return redirect_back(request)
 
     title = f'Edit {part.full_part_number()} rev {part_revision.revision}'
 
@@ -1939,7 +1939,7 @@ def part_class_create_starter(request):
         messages.info(request, f"Added {len(created)} starter part classes. You can rename or remove them in Settings.")
     else:
         messages.info(request, "Your organization already has the starter part classes.")
-    return HttpResponseRedirect(request.META.get('HTTP_REFERER', reverse('bom:home')))
+    return redirect_back(request)
 
 
 @login_required(login_url=BOM_LOGIN_URL)
